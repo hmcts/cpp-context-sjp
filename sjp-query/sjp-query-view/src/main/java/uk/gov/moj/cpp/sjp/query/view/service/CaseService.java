@@ -85,7 +85,6 @@ import javax.transaction.Transactional;
 
 @SuppressWarnings("WeakerAccess")
 @ApplicationScoped
-@Transactional
 public class CaseService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CaseService.class);
@@ -150,6 +149,7 @@ public class CaseService {
      * @param id id of the case to find.
      * @return CaseView. Null, when not found.
      */
+    @Transactional
     public CaseView findCase(final UUID id) {
         return getCaseView(caseRepository.findBy(id));
     }
@@ -165,6 +165,7 @@ public class CaseService {
         }
     }
 
+    @Transactional
     public CaseView findCaseAndFilterOtherAndFinancialMeansDocuments(String caseId) {
         final CaseView caseView = getCaseView(caseRepository.findBy(fromString(caseId)));
         if (caseView != null) {
@@ -233,6 +234,7 @@ public class CaseService {
      * @param urn urn of the case to find.
      * @return CaseView. Null, when not found.
      */
+    @Transactional
     public CaseView findCaseByUrn(final String urn) {
         try {
             return getCaseView(caseRepository.findByUrn(urn));
@@ -242,6 +244,7 @@ public class CaseService {
         }
     }
 
+    @Transactional
     public CaseView findCaseByUrnPostcode(final String urn, final String postcode) {
         try {
             return getCaseView(caseRepository.findByUrnPostcode(urn, postcode));
@@ -251,6 +254,7 @@ public class CaseService {
         }
     }
 
+    @Transactional
     public CaseView findCaseByCorrelationId(final UUID correlationId) {
         try {
             final UUID caseId = defendantRepository.findCaseIdByCorrelationId(correlationId);
@@ -263,6 +267,7 @@ public class CaseService {
         }
     }
 
+    @Transactional
     public Object findCaseApplicationDecisionId(final UUID applicationDecisionId) {
         try {
             return getCaseView(applicationRepository.findByApplicationDecisionId(applicationDecisionId));
@@ -272,6 +277,7 @@ public class CaseService {
         }
     }
 
+    @Transactional
     public Object findCaseByApplicationId(final UUID applicationId) {
         try {
             return getCaseView(applicationRepository.findByApplicationId(applicationId));
@@ -348,6 +354,7 @@ public class CaseService {
                 });
     }
 
+    @Transactional
     public CaseSearchResultsView searchCases(final JsonEnvelope envelope, final String query) {
 
         final ProsecutingAuthorityAccess prosecutingAuthorityAccess = prosecutingAuthorityProvider.getCurrentUsersProsecutingAuthorityAccess(envelope);

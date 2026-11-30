@@ -13,7 +13,7 @@ import java.util.UUID;
 
 import javax.persistence.metamodel.SingularAttribute;
 
-public abstract class FakeEmailNotificationRepository extends EmailNotificationRepository {
+public class FakeEmailNotificationRepository extends EmailNotificationRepository {
 
     private Map<UUID, EmailNotification> inMemoryStorage = new HashMap<>();
 

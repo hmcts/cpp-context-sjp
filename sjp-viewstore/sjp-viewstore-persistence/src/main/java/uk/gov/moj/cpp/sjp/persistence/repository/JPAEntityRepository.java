@@ -45,4 +45,8 @@ public abstract class JPAEntityRepository<T, K> {
     public void remove(final T entity) {
         entityManager.remove(entityManager.contains(entity) ? entity : entityManager.merge(entity));
     }
+
+    public EntityManager getEntityManager() {
+        return entityManager;
+    }
 }

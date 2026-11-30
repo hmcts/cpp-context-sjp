@@ -11,7 +11,7 @@ import java.util.UUID;
 
 import javax.persistence.metamodel.SingularAttribute;
 
-public abstract class FakeEndorsementRemovalNotificationRepository extends EndorsementRemovalNotificationRepository {
+public class FakeEndorsementRemovalNotificationRepository extends EndorsementRemovalNotificationRepository {
 
     private Map<UUID, NotificationOfEndorsementStatus> inMemoryStorage = new HashMap<>();
 

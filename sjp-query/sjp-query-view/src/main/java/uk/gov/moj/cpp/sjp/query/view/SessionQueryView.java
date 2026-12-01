@@ -1,6 +1,5 @@
 package uk.gov.moj.cpp.sjp.query.view;
 
-
 import uk.gov.justice.services.core.annotation.Component;
 import uk.gov.justice.services.core.annotation.Handles;
 import uk.gov.justice.services.core.annotation.ServiceComponent;
@@ -17,6 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import javax.inject.Inject;
+import javax.transaction.Transactional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +36,7 @@ public class SessionQueryView {
     private static final Logger LOGGER = LoggerFactory.getLogger(SessionQueryView.class);
 
     @Handles("sjp.query.session")
+    @Transactional
     public JsonEnvelope findSession(final JsonEnvelope query) {
         final UUID sessionId = UUID.fromString(query.payloadAsJsonObject().getString("sessionId"));
         final Session session = sessionRepository.findBy(sessionId);
@@ -44,6 +45,7 @@ public class SessionQueryView {
 
     @SuppressWarnings("squid:CallToDeprecatedMethod")
     @Handles("sjp.query.latest-aocp-session")
+    @Transactional
     public JsonEnvelope getLatestAocpSession(final JsonEnvelope query) {
         Session session = null;
         final List<Session> sessionList = sessionRepository.findLatestAocpSession();
@@ -56,6 +58,7 @@ public class SessionQueryView {
     }
 
     @Handles("sjp.query.convicting-court-session")
+    @Transactional
     public JsonEnvelope findConvictingCourtSession(final JsonEnvelope query) {
         final UUID offenceId = UUID.fromString(query.payloadAsJsonObject().getString("offenceId"));
         final List<CaseDecision> caseDecisions = caseDecisionRepository.findCaseDecisionsForConvictingCourtSessions(offenceId);

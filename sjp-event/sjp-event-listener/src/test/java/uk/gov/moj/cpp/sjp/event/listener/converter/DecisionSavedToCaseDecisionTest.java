@@ -15,6 +15,7 @@ import static org.hamcrest.Matchers.hasProperty;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 import static uk.gov.moj.cpp.sjp.domain.decision.DecisionType.ADJOURN;
 import static uk.gov.moj.cpp.sjp.domain.decision.DecisionType.DISCHARGE;
@@ -286,6 +287,7 @@ public class DecisionSavedToCaseDecisionTest {
     private void shouldConvertDecisionSaved(final DecisionType... decisionTypes) {
         final DecisionSaved event = buildDecisionSavedEvent(buildMultipleOffenceDecisionsWith(asList(decisionTypes)));
         mockOffenceRepository(event);
+        doReturn(em).when(offenceRepository).getEntityManager();
         when(em.getReference(Session.class, event.getSessionId())).thenReturn(session);
 
         final CaseDecision actualCaseDecision = converter.convert(event);
@@ -439,6 +441,7 @@ public class DecisionSavedToCaseDecisionTest {
     }
 
     private DecisionSaved decisionSavedEvent(final OffenceDecision... offenceDecisions) {
+        doReturn(em).when(offenceRepository).getEntityManager();
         when(em.getReference(Session.class, sessionId)).thenReturn(session);
         return new DecisionSaved(decisionId, sessionId, caseId, urn, now, Arrays.asList(offenceDecisions));
     }

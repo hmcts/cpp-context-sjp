@@ -25,15 +25,11 @@ import java.util.Set;
 import java.util.UUID;
 
 import javax.inject.Inject;
-import javax.persistence.EntityManager;
 
 public class DecisionSavedToCaseDecision implements Converter<DecisionSaved, CaseDecision> {
 
     private static final Set<DecisionType> MULTIPLE_OFFENCE_DECISION_TYPES = newHashSet(ADJOURN,
             REFER_FOR_COURT_HEARING, REFERRED_FOR_FUTURE_SJP_SESSION, REFERRED_TO_OPEN_COURT, SET_ASIDE);
-
-    @Inject
-    private EntityManager em;
 
     @Inject
     private OffenceRepository offenceRepository;
@@ -47,7 +43,7 @@ public class DecisionSavedToCaseDecision implements Converter<DecisionSaved, Cas
         caseDecisionEntity.setCaseId(event.getCaseId());
         caseDecisionEntity.setSavedAt(event.getSavedAt());
 
-        final Session sessionEntity = em.getReference(Session.class, event.getSessionId());
+        final Session sessionEntity = offenceRepository.getEntityManager().getReference(Session.class, event.getSessionId());
 
         if(nonNull(event.getResultedThroughAOCP()) && Boolean.TRUE.equals(event.getResultedThroughAOCP())){
             caseDecisionEntity.setResultedThroughAOCP(true);

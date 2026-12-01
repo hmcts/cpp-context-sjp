@@ -22,7 +22,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 @ServiceComponent(Component.QUERY_VIEW)
-@Transactional
 public class SessionQueryView {
 
     @Inject
@@ -37,6 +36,7 @@ public class SessionQueryView {
     private static final Logger LOGGER = LoggerFactory.getLogger(SessionQueryView.class);
 
     @Handles("sjp.query.session")
+    @Transactional
     public JsonEnvelope findSession(final JsonEnvelope query) {
         final UUID sessionId = UUID.fromString(query.payloadAsJsonObject().getString("sessionId"));
         final Session session = sessionRepository.findBy(sessionId);
@@ -45,6 +45,7 @@ public class SessionQueryView {
 
     @SuppressWarnings("squid:CallToDeprecatedMethod")
     @Handles("sjp.query.latest-aocp-session")
+    @Transactional
     public JsonEnvelope getLatestAocpSession(final JsonEnvelope query) {
         Session session = null;
         final List<Session> sessionList = sessionRepository.findLatestAocpSession();
@@ -57,6 +58,7 @@ public class SessionQueryView {
     }
 
     @Handles("sjp.query.convicting-court-session")
+    @Transactional
     public JsonEnvelope findConvictingCourtSession(final JsonEnvelope query) {
         final UUID offenceId = UUID.fromString(query.payloadAsJsonObject().getString("offenceId"));
         final List<CaseDecision> caseDecisions = caseDecisionRepository.findCaseDecisionsForConvictingCourtSessions(offenceId);

@@ -63,10 +63,4 @@ public class CaseSearchResultRepository extends JPAEntityRepository<CaseSearchRe
                 .setParameter("agentProsecutorAuthorityAccess", agentProsecutorAuthorityAccess)
                 .getResultList();
     }
-
-    public CaseSearchResult saveAndFlush(final CaseSearchResult entity) {
-        final CaseSearchResult merged = entityManager.merge(entity);
-        entityManager.flush();
-        return merged;
-    }
 }

@@ -37,6 +37,8 @@ public class CaseSearchResultHelper {
 
     public static final String CASE_SEARCH_RESULTS_MEDIA_TYPE = "application/vnd.sjp.query.case-search-results+json";
 
+    public static final long TIMEOUT_IN_SECONDS = 30L;
+    public static final long POLL_INTERVAL = 1L;
     private final String urn;
     private final String lastName;
     private final LocalDate dateOfBirth;
@@ -112,7 +114,7 @@ public class CaseSearchResultHelper {
         final UUID sessionId = randomUUID();
 
         startMagistrateSessionAndConfirm(sessionId, DEFAULT_USER_ID, DEFAULT_LONDON_COURT_HOUSE_OU_CODE, "Alan Smith");
-        await().atMost(30, SECONDS).pollInterval(1, SECONDS)
+        await().atMost(TIMEOUT_IN_SECONDS, SECONDS).pollInterval(POLL_INTERVAL, SECONDS)
             .until(()-> requestCaseAssignment(sessionId, DEFAULT_USER_ID), Optional::isPresent);
     }
 

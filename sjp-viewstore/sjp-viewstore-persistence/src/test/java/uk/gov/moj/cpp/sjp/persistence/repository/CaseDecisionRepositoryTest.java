@@ -4,10 +4,9 @@ import static java.util.Arrays.*;
 import static java.util.UUID.randomUUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static uk.gov.moj.cpp.sjp.domain.decision.discharge.DischargeType.CONDITIONAL;
-import static uk.gov.moj.cpp.sjp.domain.decision.discharge.PeriodUnit.*;
-import static uk.gov.moj.cpp.sjp.domain.plea.PleaType.*;
+import static uk.gov.moj.cpp.sjp.domain.decision.discharge.PeriodUnit.WEEK;
+import static uk.gov.moj.cpp.sjp.domain.plea.PleaType.GUILTY;
 
-import uk.gov.justice.services.common.util.UtcClock;
 import uk.gov.moj.cpp.sjp.domain.decision.imposition.InstallmentPeriod;
 import uk.gov.moj.cpp.sjp.domain.decision.imposition.PaymentType;
 import uk.gov.moj.cpp.sjp.persistence.entity.CaseDecision;
@@ -24,6 +23,7 @@ import uk.gov.moj.cpp.sjp.persistence.entity.Session;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.UUID;
 
 import javax.persistence.EntityManager;
@@ -32,8 +32,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class CaseDecisionRepositoryTest extends BaseJpaRepositoryTest {
-
-    private final UtcClock clock = new UtcClock();
 
     private EntityManager entityManager;
 
@@ -54,7 +52,7 @@ class CaseDecisionRepositoryTest extends BaseJpaRepositoryTest {
         UUID caseDecisionId = randomUUID();
         caseDecision.setId(caseDecisionId);
         caseDecision.setCaseId(UUID.randomUUID());
-        caseDecision.setSavedAt(clock.now());
+        caseDecision.setSavedAt(ZonedDateTime.now());
         caseDecision.setSession(entityManager.getReference(Session.class,randomUUID()));
 
         DischargeOffenceDecision dischargeOffenceDecision = new DischargeOffenceDecision();
@@ -62,7 +60,7 @@ class CaseDecisionRepositoryTest extends BaseJpaRepositoryTest {
         dischargeOffenceDecision.setDischargePeriod(new DischargePeriod(WEEK,10));
         dischargeOffenceDecision.setGuiltyPleaTakenIntoAccount(true);
         dischargeOffenceDecision.setPleaAtDecisionTime(GUILTY);
-        dischargeOffenceDecision.setPleaDate(clock.now());
+        dischargeOffenceDecision.setPleaDate(ZonedDateTime.now());
         dischargeOffenceDecision.setDischargeType(CONDITIONAL);
 
         caseDecision.setOffenceDecisions(asList(dischargeOffenceDecision));
@@ -85,14 +83,14 @@ class CaseDecisionRepositoryTest extends BaseJpaRepositoryTest {
         UUID caseDecisionId = randomUUID();
         caseDecision.setId(caseDecisionId);
         caseDecision.setCaseId(UUID.randomUUID());
-        caseDecision.setSavedAt(clock.now());
+        caseDecision.setSavedAt(ZonedDateTime.now());
         caseDecision.setSession(entityManager.getReference(Session.class,randomUUID()));
 
         FinancialPenaltyOffenceDecision financialPenaltyOffenceDecision = new FinancialPenaltyOffenceDecision();
         financialPenaltyOffenceDecision.setCompensation(BigDecimal.valueOf(20.3));
         financialPenaltyOffenceDecision.setGuiltyPleaTakenIntoAccount(true);
         financialPenaltyOffenceDecision.setPleaAtDecisionTime(GUILTY);
-        financialPenaltyOffenceDecision.setPleaDate(clock.now());
+        financialPenaltyOffenceDecision.setPleaDate(ZonedDateTime.now());
         financialPenaltyOffenceDecision.setFine(BigDecimal.valueOf(20.3));
 
         caseDecision.setOffenceDecisions(asList(financialPenaltyOffenceDecision));
@@ -114,7 +112,7 @@ class CaseDecisionRepositoryTest extends BaseJpaRepositoryTest {
         UUID caseDecisionId = randomUUID();
         caseDecision.setId(caseDecisionId);
         caseDecision.setCaseId(UUID.randomUUID());
-        caseDecision.setSavedAt(clock.now());
+        caseDecision.setSavedAt(ZonedDateTime.now());
         caseDecision.setSession(entityManager.getReference(Session.class,randomUUID()));
 
         FinancialImposition financialImposition = new FinancialImposition();

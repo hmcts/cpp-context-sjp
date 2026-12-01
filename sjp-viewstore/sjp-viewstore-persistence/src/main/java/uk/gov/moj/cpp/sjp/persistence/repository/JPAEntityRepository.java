@@ -24,6 +24,12 @@ public abstract class JPAEntityRepository<T, K> {
         return entity;
     }
 
+    public T saveAndFlush(final T entity) {
+        final T saved = save(entity);
+        entityManager.flush();
+        return saved;
+    }
+
     public T findBy(final K id) {
         return entityManager.find(getEntityClass(), id);
     }

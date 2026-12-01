@@ -250,7 +250,6 @@ import org.slf4j.LoggerFactory;
         final Map<UUID, UUID> sessionIdByUserId = Stream.generate(UUID::randomUUID).limit(3).collect(toMap(identity(), la -> randomUUID()));
 
         CaseHelper.pollUntilCaseReady(tflOldPiaCasePayloadBuilder.getId());
-        CaseHelper.pollUntilCaseReady(tflOldPiaCasePayloadBuilder.getId());
         CaseHelper.pollUntilCaseReady(tflPleadedGuiltyCasePayloadBuilder.getId());
         sessionIdByUserId
                 .entrySet()

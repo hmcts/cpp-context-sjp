@@ -28,6 +28,7 @@ import io.restassured.path.json.JsonPath;
 public class AssignmentHelper {
 
     private static final long ASSIGNMENT_TIMEOUT_IN_SECONDS = 20L;
+    private static final long ASSIGNMENT_RETRY_INTERVAL_IN_SECONDS = 1L;
 
     public static UUID requestCaseAssignmentAsync(final UUID sessionId, final UUID userId) {
         final String contentType = "application/vnd.sjp.assign-next-case+json";
@@ -48,10 +49,24 @@ public class AssignmentHelper {
         return makeGetCall(url, contentType, userId);
     }
 
+    /**
+     * The case may not be ready for decision yet when the assignment is first requested (it becomes ready
+     * asynchronously, for example when the defendant response timer fires), in which case the assignment is
+     * rejected with CASE_NOT_READY. So the assignment is requested again until the case is assigned to the user.
+     */
     public static void requestCaseAssignmentAndConfirm(final UUID sessionId, final UUID userId, final UUID caseId) {
         requestCaseAssignmentAsync(sessionId, userId);
-        assignCaseToUser(caseId, userId, UUID.randomUUID(), ACCEPTED);
-        pollUntilCaseAssignedToUser(caseId, userId);
+        await().pollInterval(ASSIGNMENT_RETRY_INTERVAL_IN_SECONDS, SECONDS)
+                .atMost(ASSIGNMENT_TIMEOUT_IN_SECONDS, SECONDS)
+                .until(() -> assignCaseToUserUnlessAlreadyAssigned(caseId, userId), is(true));
+    }
+
+    private static boolean assignCaseToUserUnlessAlreadyAssigned(final UUID caseId, final UUID userId) {
+        final boolean caseAssignedToUser = isCaseAssignedToUser(caseId, userId);
+        if (!caseAssignedToUser) {
+            assignCaseToUser(caseId, userId, UUID.randomUUID(), ACCEPTED);
+        }
+        return caseAssignedToUser;
     }
 
     public static Optional<JsonEnvelope> requestCaseAssignment(final UUID sessionId, final UUID userId) {

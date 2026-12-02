@@ -63,7 +63,6 @@ import io.restassured.path.json.JsonPath;
 import org.apache.commons.lang3.tuple.Triple;
 import org.hamcrest.Matcher;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 class DatesToAvoidIT extends BaseIntegrationTest {
@@ -120,7 +119,6 @@ class DatesToAvoidIT extends BaseIntegrationTest {
         eventListener = new EventListener();
     }
 
-    @Disabled("PEG-3757: disabled on the team/PEG-3757-stuck-streams test branch only, so the validation build can produce an image for testing. The assignment is rejected with CASE_NOT_READY although the case is marked ready for decision; being investigated. Must not reach main.")
     @Test
     public void shouldCaseBePendingDatesToAvoidForPleaChangeScenariosAndBeResultedAfterDatesToAvoid() {
         setupIdMapperStub();

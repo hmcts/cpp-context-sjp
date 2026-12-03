@@ -10,7 +10,7 @@
 
     <groupId>uk.gov.moj.cpp.sjp</groupId>
     <artifactId>sjp-parent</artifactId>
-    <version>17.104.201-PEG-3757-SNAPSHOT</version>
+    <version>17.104.202-PEG-3757-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <properties>

@@ -37,6 +37,8 @@ public class ReferenceDataService {
     private static final String RESULTS = "results";
     private static final String REFERENCEDATA_QUERY_PROSECUTORS = "referencedata.query.prosecutors";
     private static final String PROSECUTORS_KEY = "prosecutors";
+    private static final String REFERENCEDATA_QUERY_VERDICT_TYPES_BY_JURISDICTION = "referencedata.query.verdict-types-jurisdiction";
+    private static final String VERDICT_TYPES_KEY = "verdictTypes";
     public static final String REFERENCEDATA_GET_REFERRAL_REASON_BY_ID = "reference-data.query.get-referral-reason";
 
     @Inject
@@ -242,6 +244,19 @@ public class ReferenceDataService {
                 .filter(nationality -> nonNull(nationality.getString("isoCode", null)))
                 .filter(nationality -> nationality.getString("isoCode").equals(nationalityCode))
                 .findFirst();
+    }
+
+    public List<JsonObject> getVerdictTypesByJurisdiction(final String jurisdiction) {
+        final JsonEnvelope request = envelopeFrom(
+                metadataBuilder()
+                        .withId(randomUUID())
+                        .withName(REFERENCEDATA_QUERY_VERDICT_TYPES_BY_JURISDICTION),
+                createObjectBuilder().add("jurisdiction", jurisdiction).build());
+        final JsonEnvelope response = requester.requestAsAdmin(request);
+
+        return response.payloadAsJsonObject()
+                .getJsonArray(VERDICT_TYPES_KEY)
+                .getValuesAs(JsonObject.class);
     }
 
     public Optional<JsonObject> getEthnicity(final String ethnicityCode) {

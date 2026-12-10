@@ -2,12 +2,15 @@ package uk.gov.moj.cpp.sjp.query.view.service;
 
 import static java.time.LocalDate.now;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
 import static java.util.Objects.nonNull;
 import static java.util.Optional.empty;
 import static java.util.Optional.ofNullable;
 import static java.util.UUID.fromString;
+import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
 import static org.apache.commons.lang3.StringUtils.isNotEmpty;
 import static uk.gov.justice.core.courts.ContactNumber.contactNumber;
@@ -20,6 +23,7 @@ import static uk.gov.justice.core.courts.NotifiedPleaValue.NO_NOTIFICATION;
 import static uk.gov.justice.core.courts.PersonDefendant.personDefendant;
 import static uk.gov.justice.core.courts.ProsecutionCase.prosecutionCase;
 import static uk.gov.justice.services.messaging.JsonObjects.createObjectBuilder;
+import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictTypeReferenceDataCode.referenceDataCodeFor;
 
 import uk.gov.justice.core.courts.Address;
 import uk.gov.justice.core.courts.ContactNumber;
@@ -35,8 +39,11 @@ import uk.gov.justice.core.courts.OffenceFacts;
 import uk.gov.justice.core.courts.Organisation;
 import uk.gov.justice.core.courts.Person;
 import uk.gov.justice.core.courts.PersonDefendant;
+import uk.gov.justice.core.courts.Plea;
 import uk.gov.justice.core.courts.ProsecutionCase;
 import uk.gov.justice.core.courts.ProsecutionCaseIdentifier;
+import uk.gov.justice.core.courts.Verdict;
+import uk.gov.justice.core.courts.VerdictType;
 import uk.gov.moj.cpp.sjp.domain.Employer;
 import uk.gov.moj.cpp.sjp.domain.plea.PleaType;
 import uk.gov.moj.cpp.sjp.model.prosecution.helpers.DefendantTitleParser;
@@ -70,6 +77,10 @@ public class ProsecutionCaseService {
     private static final String WELSH_LANGUAGE_CODE = "W";
     public static final String INACTIVE = "INACTIVE";
     private static final String DVLA_CODE = "dvlaCode";
+    private static final String MAGISTRATES_JURISDICTION = "MAGISTRATES";
+    private static final String VERDICT_CODE = "verdictCode";
+    private static final String JURISDICTION = "jurisdiction";
+    private static final String ID = "id";
 
     @Inject
     private CaseRepository caseRepository;
@@ -186,9 +197,11 @@ public class ProsecutionCaseService {
 
         final DefendantDetail defendantDetail = caseDetail.getDefendant();
 
+        final Map<String, JsonObject> verdictTypesByCode = getVerdictTypesByCode(defendantDetail.getOffences());
+
         final List<Offence> offenceViews = defendantDetail.getOffences()
                 .stream()
-                .map(offence -> createOffenceView(offence, prosecutionCaseFileDefendant, offenceDefinitionsByOffenceCode))
+                .map(offence -> createOffenceView(offence, prosecutionCaseFileDefendant, offenceDefinitionsByOffenceCode, verdictTypesByCode))
                 .collect(toList());
         final List<DefendantAlias> aliases = getDefendantAliases(prosecutionCaseFileDefendant);
 
@@ -245,8 +258,28 @@ public class ProsecutionCaseService {
                 .build();
     }
 
+    /**
+     * Magistrates' reference data verdict types, keyed by verdict code, fetched only when at least one offence
+     * has a conviction. Verdict codes are not unique across jurisdictions (e.g. CROWN "G" is a jury conviction),
+     * so entries explicitly for another jurisdiction are ignored; entries without a jurisdiction are accepted
+     * because the query is already scoped to MAGISTRATES.
+     */
+    private Map<String, JsonObject> getVerdictTypesByCode(final List<OffenceDetail> offences) {
+        final boolean anyConviction = offences.stream()
+                .anyMatch(offence -> referenceDataCodeFor(offence.getConviction()).isPresent());
+        if (!anyConviction) {
+            return emptyMap();
+        }
+        return referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES_JURISDICTION)
+                .stream()
+                .filter(verdictType -> MAGISTRATES_JURISDICTION.equals(verdictType.getString(JURISDICTION, MAGISTRATES_JURISDICTION)))
+                .filter(verdictType -> nonNull(verdictType.getString(VERDICT_CODE, null)))
+                .collect(toMap(verdictType -> verdictType.getString(VERDICT_CODE), identity(), (first, second) -> first));
+    }
+
     private Offence createOffenceView(final OffenceDetail offence, final JsonObject prosecutionCaseFileDefendant,
-                                      final Map<String, JsonObject> offenceDefinitionsByOffenceCode) {
+                                      final Map<String, JsonObject> offenceDefinitionsByOffenceCode,
+                                      final Map<String, JsonObject> verdictTypesByCode) {
 
         final Optional<JsonObject> prosecutionCaseFileOffenceDetails = getProsecutionCaseFileOffenceDetails(offence, prosecutionCaseFileDefendant);
 
@@ -262,6 +295,8 @@ public class ProsecutionCaseService {
                 .withConvictionDate(ofNullable(offence.getConvictionDate()).map(Object::toString).orElse(null))
                 .withOrderIndex(offence.getOrderIndex())
                 .withNotifiedPlea(createNotifiedPleaView(offence))
+                .withPlea(createPleaView(offence))
+                .withVerdict(createVerdictView(offence, verdictTypesByCode))
                 .withEndDate(getOffenceCommittedEndDate(prosecutionCaseFileOffenceDetails))
                 .withOffenceFacts(createOffenceFactsView(offence, prosecutionCaseFileOffenceDetails))
                 .withOffenceDateCode(offence.getLibraOffenceDateCode())
@@ -272,6 +307,46 @@ public class ProsecutionCaseService {
                                 .map(e -> e > 0 ? e - 1 : 0).orElse(0))
                 .withOffenceTitle(getOffenceRefData(offenceRefData.orElse(null), "title", "welshTitle").orElse(null))
                 .withOffenceLegislation(getOffenceRefData(offenceRefData.orElse(null), "legislation", "welshLegislation").orElse(null))
+                .build();
+    }
+
+    /**
+     * The plea actually entered, sent as-is; AOCP_PENDING is not a plea, so nothing is sent for it.
+     * No originatingHearingId: the hearing treats the plea as cloned and clears it when a STAT DEC is granted.
+     */
+    static Plea createPleaView(final OffenceDetail offence) {
+        final PleaType pleaType = offence.getPlea();
+        if (pleaType == null || pleaType == PleaType.AOCP_PENDING) {
+            return null;
+        }
+        return Plea.plea()
+                .withOffenceId(offence.getId())
+                .withPleaDate(offence.getPleaDate().toLocalDate().toString())
+                .withPleaValue(pleaType.name())
+                .build();
+    }
+
+    /**
+     * No originatingHearingId: the hearing treats the verdict as cloned and clears it when a STAT DEC is granted.
+     */
+    private static Verdict createVerdictView(final OffenceDetail offence, final Map<String, JsonObject> verdictTypesByCode) {
+        return referenceDataCodeFor(offence.getConviction())
+                .map(verdictTypesByCode::get)
+                .map(verdictType -> Verdict.verdict()
+                        .withOffenceId(offence.getId())
+                        .withVerdictDate(ofNullable(offence.getConvictionDate()).map(Object::toString).orElse(null))
+                        .withVerdictType(createVerdictTypeView(verdictType))
+                        .build())
+                .orElse(null);
+    }
+
+    private static VerdictType createVerdictTypeView(final JsonObject verdictType) {
+        return VerdictType.verdictType()
+                .withId(fromString(verdictType.getString(ID)))
+                .withCategory(verdictType.getString("category"))
+                .withCategoryType(verdictType.getString("categoryType"))
+                .withVerdictCode(verdictType.getString(VERDICT_CODE))
+                .withCjsVerdictCode(verdictType.getString("cjsVerdictCode", null))
                 .build();
     }
 

@@ -9,13 +9,29 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.justice.core.courts.NotifiedPleaValue.NO_NOTIFICATION;
+import static uk.gov.justice.services.messaging.JsonObjects.createObjectBuilder;
+import static uk.gov.moj.cpp.sjp.domain.plea.PleaType.AOCP_PENDING;
+import static uk.gov.moj.cpp.sjp.domain.plea.PleaType.GUILTY;
+import static uk.gov.moj.cpp.sjp.domain.plea.PleaType.GUILTY_REQUEST_HEARING;
+import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType.FOUND_GUILTY;
+import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType.FOUND_NOT_GUILTY;
+import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType.NO_VERDICT;
+import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType.PROVED_SJP;
 import static uk.gov.moj.cpp.sjp.query.view.util.JsonHelper.readJsonFromFile;
 import static uk.gov.moj.cpp.sjp.query.view.util.builders.CaseDetailEntityBuilder.withDefaults;
 import static java.util.Arrays.asList;
 
+import uk.gov.justice.core.courts.Offence;
+import uk.gov.justice.core.courts.Plea;
 import uk.gov.justice.core.courts.ProsecutionCase;
+import uk.gov.justice.core.courts.Verdict;
 import uk.gov.moj.cpp.sjp.domain.Employer;
+import uk.gov.moj.cpp.sjp.domain.verdict.VerdictType;
 import uk.gov.moj.cpp.sjp.persistence.entity.Address;
 import uk.gov.moj.cpp.sjp.persistence.entity.CaseDetail;
 import uk.gov.moj.cpp.sjp.persistence.entity.DefendantDetail;
@@ -27,8 +43,11 @@ import uk.gov.moj.cpp.sjp.persistence.repository.CaseRepository;
 import uk.gov.moj.cpp.sjp.persistence.repository.OnlinePleaDetailRepository;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -36,6 +55,8 @@ import javax.json.JsonObject;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -43,6 +64,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 public class ProsecutionCaseServiceTest {
+
+    private static final String OFFENCE_CODE = "CA03010";
+    private static final String MAGISTRATES = "MAGISTRATES";
+    private static final ZonedDateTime PLEA_DATE = ZonedDateTime.of(2026, 3, 14, 10, 30, 0, 0, ZoneOffset.UTC);
+    private static final LocalDate CONVICTION_DATE = LocalDate.of(2026, 4, 2);
+    private static final JsonObject REF_DATA_VERDICT_G = refDataVerdict("G", "Guilty", "GUILTY", "G");
+    private static final JsonObject REF_DATA_VERDICT_N = refDataVerdict("N", "Not Guilty", "NOT_GUILTY", "N");
+    private static final JsonObject REF_DATA_VERDICT_PSJ = refDataVerdict("PSJ", "Guilty", "GUILTY", "G");
 
     @InjectMocks
     private ProsecutionCaseService prosecutionCaseService;
@@ -182,6 +211,272 @@ public class ProsecutionCaseServiceTest {
         assertNotNull(prosecutionCase.getDefendants().get(0).getOffences());
         assertThat(prosecutionCase.getDefendants().get(0).getOffences().size(), is(1));
         assertNull(prosecutionCase.getDefendants().get(0).getOffences().get(0).getDvlaOffenceCode());
+    }
+
+    @Test
+    void should_mapPleaAndVerdictWithoutOriginatingHearingId_when_offenceHasPleaAndConviction() {
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setPlea(GUILTY);
+        offence.setPleaDate(PLEA_DATE);
+        offence.setConviction(PROVED_SJP);
+        offence.setConvictionDate(CONVICTION_DATE);
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(allRefDataVerdicts());
+
+        final List<Offence> offences = findOffences(singletonList(offence));
+
+        final Plea plea = offences.get(0).getPlea();
+        assertNotNull(plea);
+        assertThat(plea.getOffenceId(), is(offence.getId()));
+        assertThat(plea.getPleaDate(), is("2026-03-14"));
+        assertThat(plea.getPleaValue(), is("GUILTY"));
+        assertNull(plea.getOriginatingHearingId());
+
+        final Verdict verdict = offences.get(0).getVerdict();
+        assertNotNull(verdict);
+        assertThat(verdict.getOffenceId(), is(offence.getId()));
+        assertThat(verdict.getVerdictDate(), is("2026-04-02"));
+        assertNull(verdict.getOriginatingHearingId());
+        assertThat(verdict.getVerdictType().getId(), is(UUID.fromString(REF_DATA_VERDICT_PSJ.getString("id"))));
+        assertThat(verdict.getVerdictType().getCategory(), is("Guilty"));
+        assertThat(verdict.getVerdictType().getCategoryType(), is("GUILTY"));
+        assertThat(verdict.getVerdictType().getVerdictCode(), is("PSJ"));
+        assertThat(verdict.getVerdictType().getCjsVerdictCode(), is("G"));
+
+        // conviction date is unchanged by the new mapping
+        assertThat(offences.get(0).getConvictionDate(), is("2026-04-02"));
+        verify(referenceDataService, times(1)).getVerdictTypesByJurisdiction(MAGISTRATES);
+    }
+
+    @Test
+    void should_omitPlea_when_offenceHasNoPlea() {
+        final OffenceDetail offence = createOffenceDetail(1);
+
+        final List<Offence> offences = findOffences(singletonList(offence));
+
+        assertNull(offences.get(0).getPlea());
+        assertNull(offences.get(0).getVerdict());
+        assertThat(offences.get(0).getNotifiedPlea().getNotifiedPleaValue(), is(NO_NOTIFICATION));
+        verify(referenceDataService, never()).getVerdictTypesByJurisdiction(any());
+    }
+
+    @Test
+    void should_omitVerdictAndSkipReferenceDataLookup_when_convictionIsNoVerdict() {
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setCompleted(true);
+        offence.setConviction(NO_VERDICT);
+
+        final List<Offence> offences = findOffences(singletonList(offence));
+
+        assertNull(offences.get(0).getVerdict());
+        verify(referenceDataService, never()).getVerdictTypesByJurisdiction(any());
+    }
+
+    @Test
+    void should_returnNullPlea_when_pleaIsAocpPending() {
+        // called directly: getNotifiedPlea intentionally still throws for AOCP_PENDING via findProsecutionCase
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setPlea(AOCP_PENDING);
+        offence.setPleaDate(PLEA_DATE);
+
+        assertNull(ProsecutionCaseService.createPleaView(offence));
+    }
+
+    @Test
+    void should_returnNullPlea_when_offenceHasNoPlea_directCall() {
+        assertNull(ProsecutionCaseService.createPleaView(createOffenceDetail(1)));
+    }
+
+    @Test
+    void should_sendGuiltyRequestHearingAsIs_when_pleaIsGuiltyRequestHearing() {
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setPlea(GUILTY_REQUEST_HEARING);
+        offence.setPleaDate(PLEA_DATE);
+
+        final Plea plea = ProsecutionCaseService.createPleaView(offence);
+
+        assertNotNull(plea);
+        assertThat(plea.getOffenceId(), is(offence.getId()));
+        assertThat(plea.getPleaDate(), is("2026-03-14"));
+        assertThat(plea.getPleaValue(), is("GUILTY_REQUEST_HEARING"));
+        assertNull(plea.getOriginatingHearingId());
+    }
+
+    @Test
+    void should_useLocalDateOfPleaDate_when_pleaDateHasTimeAndOffset() {
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setPlea(GUILTY);
+        offence.setPleaDate(ZonedDateTime.of(2026, 3, 14, 23, 45, 0, 0, ZoneOffset.ofHours(1)));
+
+        final Plea plea = ProsecutionCaseService.createPleaView(offence);
+
+        assertThat(plea.getPleaDate(), is("2026-03-14"));
+        assertNull(plea.getOriginatingHearingId());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FOUND_GUILTY, G", "FOUND_NOT_GUILTY, N", "PROVED_SJP, PSJ"})
+    void should_resolveVerdictTypeFromReferenceData_when_convictionRecorded(final VerdictType conviction, final String expectedVerdictCode) {
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setConviction(conviction);
+        offence.setConvictionDate(CONVICTION_DATE);
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(allRefDataVerdicts());
+
+        final List<Offence> offences = findOffences(singletonList(offence));
+
+        final Verdict verdict = offences.get(0).getVerdict();
+        assertNotNull(verdict);
+        assertThat(verdict.getVerdictType().getVerdictCode(), is(expectedVerdictCode));
+        final JsonObject expectedRefData = allRefDataVerdicts().stream()
+                .filter(v -> v.getString("verdictCode").equals(expectedVerdictCode))
+                .findFirst().orElseThrow(IllegalStateException::new);
+        assertThat(verdict.getVerdictType().getId(), is(UUID.fromString(expectedRefData.getString("id"))));
+        assertThat(verdict.getVerdictType().getCjsVerdictCode(), is(expectedRefData.getString("cjsVerdictCode")));
+    }
+
+    @Test
+    void should_omitVerdict_when_referenceDataHasNoEntryForVerdictCode() {
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setConviction(FOUND_GUILTY);
+        offence.setConvictionDate(CONVICTION_DATE);
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(singletonList(REF_DATA_VERDICT_N));
+
+        final List<Offence> offences = findOffences(singletonList(offence));
+
+        assertNull(offences.get(0).getVerdict());
+        // convictionDate is still populated even though no verdict could be resolved
+        assertThat(offences.get(0).getConvictionDate(), is("2026-04-02"));
+    }
+
+    @Test
+    void should_lookUpVerdictTypesOnlyOnce_when_multipleOffencesHaveVerdicts() {
+        final OffenceDetail offence1 = createOffenceDetail(1);
+        offence1.setConviction(FOUND_GUILTY);
+        offence1.setConvictionDate(CONVICTION_DATE);
+        final OffenceDetail offence2 = createOffenceDetail(2);
+        offence2.setConviction(PROVED_SJP);
+        offence2.setConvictionDate(CONVICTION_DATE);
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(allRefDataVerdicts());
+
+        final List<Offence> offences = findOffences(asList(offence1, offence2));
+
+        assertThat(offences.get(0).getVerdict().getVerdictType().getVerdictCode(), is("G"));
+        assertThat(offences.get(0).getVerdict().getOffenceId(), is(offence1.getId()));
+        assertThat(offences.get(1).getVerdict().getVerdictType().getVerdictCode(), is("PSJ"));
+        assertThat(offences.get(1).getVerdict().getOffenceId(), is(offence2.getId()));
+        verify(referenceDataService, times(1)).getVerdictTypesByJurisdiction(MAGISTRATES);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    void should_useMagistratesVerdictType_when_referenceDataAlsoReturnsCrownEntryWithSameVerdictCode(final boolean crownFirst) {
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setConviction(FOUND_GUILTY);
+        offence.setConvictionDate(CONVICTION_DATE);
+        final JsonObject crownGuilty = refDataVerdict("G", "Guilty", "GUILTY_BY_JURY_CONVICTED", "G", "CROWN");
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(crownFirst
+                ? asList(crownGuilty, REF_DATA_VERDICT_G)
+                : asList(REF_DATA_VERDICT_G, crownGuilty));
+
+        final List<Offence> offences = findOffences(singletonList(offence));
+
+        final Verdict verdict = offences.get(0).getVerdict();
+        assertNotNull(verdict);
+        assertThat(verdict.getVerdictType().getId(), is(UUID.fromString(REF_DATA_VERDICT_G.getString("id"))));
+        assertThat(verdict.getVerdictType().getCategoryType(), is("GUILTY"));
+    }
+
+    @Test
+    void should_omitVerdict_when_onlyCrownEntryMatchesVerdictCode() {
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setConviction(FOUND_GUILTY);
+        offence.setConvictionDate(CONVICTION_DATE);
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES))
+                .thenReturn(singletonList(refDataVerdict("G", "Guilty", "GUILTY_BY_JURY_CONVICTED", "G", "CROWN")));
+
+        final List<Offence> offences = findOffences(singletonList(offence));
+
+        assertNull(offences.get(0).getVerdict());
+    }
+
+    @Test
+    void should_acceptVerdictType_when_referenceDataEntryHasNoJurisdiction() {
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setConviction(PROVED_SJP);
+        offence.setConvictionDate(CONVICTION_DATE);
+        final JsonObject noJurisdiction = createObjectBuilder()
+                .add("id", UUID.randomUUID().toString())
+                .add("category", "Guilty")
+                .add("categoryType", "GUILTY")
+                .add("verdictCode", "PSJ")
+                .add("cjsVerdictCode", "G")
+                .build();
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(singletonList(noJurisdiction));
+
+        final List<Offence> offences = findOffences(singletonList(offence));
+
+        assertThat(offences.get(0).getVerdict().getVerdictType().getId(), is(UUID.fromString(noJurisdiction.getString("id"))));
+    }
+
+    private OffenceDetail createOffenceDetail(final int sequenceNumber) {
+        // offences are held in a TreeSet ordered by sequence number, so each needs a distinct one
+        return OffenceDetail.builder()
+                .setId(UUID.randomUUID())
+                .setSequenceNumber(sequenceNumber)
+                .setCode(OFFENCE_CODE)
+                .build();
+    }
+
+    private static JsonObject refDataVerdict(final String verdictCode, final String category, final String categoryType, final String cjsVerdictCode) {
+        return refDataVerdict(verdictCode, category, categoryType, cjsVerdictCode, MAGISTRATES);
+    }
+
+    private static JsonObject refDataVerdict(final String verdictCode, final String category, final String categoryType,
+                                             final String cjsVerdictCode, final String jurisdiction) {
+        return createObjectBuilder()
+                .add("id", UUID.randomUUID().toString())
+                .add("category", category)
+                .add("categoryType", categoryType)
+                .add("jurisdiction", jurisdiction)
+                .add("verdictCode", verdictCode)
+                .add("cjsVerdictCode", cjsVerdictCode)
+                .build();
+    }
+
+    private static List<JsonObject> allRefDataVerdicts() {
+        return asList(REF_DATA_VERDICT_G, REF_DATA_VERDICT_N, REF_DATA_VERDICT_PSJ);
+    }
+
+    private List<Offence> findOffences(final List<OffenceDetail> offenceDetails) {
+        final DefendantDetail defendantDetail = createPersonDefendantDetail();
+        defendantDetail.setOffences(offenceDetails);
+
+        final CaseDetail caseDetail = withDefaults()
+                .withDefendantDetail(defendantDetail)
+                .build();
+
+        final JsonObject caseFileDetails = readJsonFromFile("data/prosecutioncasefile.query.case.json");
+        final JsonObject nationality = readJsonFromFile("data/referencedata.query.nationality.json");
+        final JsonObject prosecutor = readJsonFromFile("data/referencedata.query.prosecutor.json");
+        final JsonObject offenceData = readJsonFromFile("data/referencedataoffences.query.offences-list.json");
+        final Map<String, JsonObject> offenceDefinitionByOffenceCode = new HashMap<>();
+        offenceDefinitionByOffenceCode.put(OFFENCE_CODE, offenceData.getJsonArray("offences").getJsonObject(0));
+
+        when(caseRepository.findBy(caseDetail.getId())).thenReturn(caseDetail);
+        when(prosecutionCaseFileService.getCaseFileDetails(caseDetail.getId())).thenReturn(of(caseFileDetails));
+        when(referenceDataService.getProsecutor(any())).thenReturn(prosecutor);
+        when(referenceDataService.getNationality(any())).thenReturn(of(nationality));
+        when(employerService.getEmployer(caseDetail.getDefendant().getId())).thenReturn(of(mock(Employer.class)));
+        when(referenceDataOffencesService.getOffenceDefinitionsByOffenceCode(new HashSet<String>(asList(OFFENCE_CODE)), now())).thenReturn(offenceDefinitionByOffenceCode);
+        when(referenceDataService.getOffenceData(OFFENCE_CODE)).thenReturn(of(offenceData.getJsonArray("offences").getJsonObject(0)));
+
+        final ProsecutionCase prosecutionCase = prosecutionCaseService.findProsecutionCase(caseDetail.getId());
+
+        final List<Offence> offences = prosecutionCase.getDefendants().get(0).getOffences();
+        assertThat(offences.size(), is(offenceDetails.size()));
+        for (int i = 0; i < offenceDetails.size(); i++) {
+            assertThat(offences.get(i).getId(), is(offenceDetails.get(i).getId()));
+        }
+        return offences;
     }
 
     private DefendantDetail createPersonDefendantDetail() {

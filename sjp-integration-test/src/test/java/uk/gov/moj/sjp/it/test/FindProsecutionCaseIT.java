@@ -1,30 +1,83 @@
 package uk.gov.moj.sjp.it.test;
 
+import static com.jayway.jsonpath.matchers.JsonPathMatchers.hasNoJsonPath;
 import static com.jayway.jsonpath.matchers.JsonPathMatchers.withJsonPath;
+import static java.util.UUID.fromString;
 import static java.util.UUID.randomUUID;
+import static java.util.Arrays.asList;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.core.Is.is;
 import static uk.gov.justice.json.schemas.domains.sjp.Language.W;
+import static uk.gov.moj.cpp.sjp.domain.SessionType.MAGISTRATE;
+import static uk.gov.moj.cpp.sjp.domain.decision.Discharge.createDischarge;
+import static uk.gov.moj.cpp.sjp.domain.decision.OffenceDecisionInformation.createOffenceDecisionInformation;
+import static uk.gov.moj.cpp.sjp.domain.decision.discharge.DischargeType.CONDITIONAL;
+import static uk.gov.moj.cpp.sjp.domain.decision.discharge.PeriodUnit.MONTH;
+import static uk.gov.moj.cpp.sjp.domain.decision.imposition.PaymentType.PAY_TO_COURT;
+import static uk.gov.moj.cpp.sjp.domain.disability.DisabilityNeeds.NO_DISABILITY_NEEDS;
+import static uk.gov.moj.cpp.sjp.domain.plea.PleaType.GUILTY;
+import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType.FOUND_GUILTY;
+import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType.NO_VERDICT;
 import static uk.gov.moj.sjp.it.command.CreateCase.CreateCasePayloadBuilder.withDefaults;
 import static uk.gov.moj.sjp.it.command.CreateCase.createCaseForPayloadBuilder;
+import static uk.gov.moj.sjp.it.helper.AssignmentHelper.requestCaseAssignmentAndConfirm;
+import static uk.gov.moj.sjp.it.helper.CaseHelper.pollUntilCaseReady;
+import static uk.gov.moj.sjp.it.helper.DecisionHelper.saveDecision;
+import static uk.gov.moj.sjp.it.helper.SessionHelper.startSessionAndConfirm;
+import static uk.gov.moj.sjp.it.helper.SetPleasHelper.setPleas;
 import static uk.gov.moj.sjp.it.model.ProsecutingAuthority.DVLA;
 import static uk.gov.moj.sjp.it.model.ProsecutingAuthority.TFL;
 import static uk.gov.moj.sjp.it.model.ProsecutingAuthority.TVL;
+import static uk.gov.moj.sjp.it.pollingquery.CasePoller.pollForCase;
+import static uk.gov.moj.sjp.it.pollingquery.CasePoller.pollUntilCaseStatusCompleted;
 import static uk.gov.moj.sjp.it.pollingquery.CasePoller.pollUntilProsecutionCaseByIdIsOk;
+import static uk.gov.moj.sjp.it.stub.IdMapperStub.stubForIdMapperSuccess;
+import static uk.gov.moj.sjp.it.stub.ProgressionServiceStub.stubReferCaseToCourtCommand;
 import static uk.gov.moj.sjp.it.stub.ProsecutionCaseFileServiceStub.stubCaseDetails;
 import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubCountryNationalities;
+import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubDefaultCourtByCourtHouseOUCodeQuery;
+import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubEnforcementAreaByPostcode;
 import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubEthnicities;
+import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubHearingTypesQuery;
 import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubProsecutorQuery;
 import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubQueryOffencesByCode;
+import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubReferralDocumentMetadataQuery;
+import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubReferralReason;
+import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubReferralReasonsQuery;
+import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubRegionByPostcode;
 import static uk.gov.moj.sjp.it.util.CaseAssignmentRestrictionHelper.provisionCaseAssignmentRestrictions;
+import static uk.gov.moj.sjp.it.util.Defaults.DEFAULT_LONDON_COURT_HOUSE_OU_CODE;
 import static uk.gov.moj.sjp.it.util.SjpDatabaseCleaner.cleanViewStore;
 import static uk.gov.moj.sjp.it.util.UrnProvider.generate;
 
+import uk.gov.justice.json.schemas.domains.sjp.User;
+import uk.gov.moj.cpp.sjp.domain.DefendantCourtInterpreter;
+import uk.gov.moj.cpp.sjp.domain.DefendantCourtOptions;
+import uk.gov.moj.cpp.sjp.domain.decision.CourtDetails;
+import uk.gov.moj.cpp.sjp.domain.decision.Discharge;
+import uk.gov.moj.cpp.sjp.domain.decision.ReferForCourtHearing;
+import uk.gov.moj.cpp.sjp.domain.decision.discharge.DischargePeriod;
+import uk.gov.moj.cpp.sjp.domain.decision.imposition.CostsAndSurcharge;
+import uk.gov.moj.cpp.sjp.domain.decision.imposition.FinancialImposition;
+import uk.gov.moj.cpp.sjp.domain.decision.imposition.InstallmentPeriod;
+import uk.gov.moj.cpp.sjp.domain.decision.imposition.Installments;
+import uk.gov.moj.cpp.sjp.domain.decision.imposition.Payment;
+import uk.gov.moj.cpp.sjp.domain.decision.imposition.PaymentTerms;
 import uk.gov.moj.sjp.it.command.CreateCase;
+import uk.gov.moj.sjp.it.model.DecisionCommand;
+import uk.gov.moj.sjp.it.model.PleaInfo;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 
+import javax.ws.rs.core.Response;
+
 import com.google.common.collect.Sets;
+import org.hamcrest.Matcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -40,6 +93,12 @@ public class FindProsecutionCaseIT extends BaseIntegrationTest {
     private static final String NATIONAL_INSURANCE_NUMBER = "BB333333B";
     private final UUID prosecutorId = randomUUID();
     private final String LEGAL_ENTITY_NAME = "Legal Entity Name";
+
+    private static final UUID REFERRAL_REASON_ID = randomUUID();
+    private static final UUID HEARING_TYPE_ID = fromString("06b0c2bf-3f98-46ed-ab7e-56efaf9ecced");
+    private static final String HEARING_CODE = "PLE";
+    private static final String NATIONAL_COURT_CODE = "1080";
+    private static final String MAGISTRATES_FOUND_GUILTY_VERDICT_CODE = "G";
 
     @BeforeEach
     public void setUp() throws Exception {
@@ -68,7 +127,88 @@ public class FindProsecutionCaseIT extends BaseIntegrationTest {
                 withJsonPath("$.defendants[0].personDefendant.personDetails.lastName", is("LLOYD")),
                 withJsonPath("$.defendants[0].personDefendant.personDetails.nationalInsuranceNumber", is(NATIONAL_INSURANCE_NUMBER)),
                 withJsonPath("$.defendants[0].offences[0].id", is(offenceId1.toString())),
-                withJsonPath("$.defendants[0].offences[0].dvlaOffenceCode", is("DC10"))
+                withJsonPath("$.defendants[0].offences[0].dvlaOffenceCode", is("DC10")),
+                // no plea entered and no conviction recorded, so neither is sent to CC
+                hasNoJsonPath("$.defendants[0].offences[0].plea"),
+                hasNoJsonPath("$.defendants[0].offences[0].verdict")
+        ));
+    }
+
+    @Test
+    public void shouldNotReturnVerdictWhenOffenceIsReferredForCourtHearingWithNoVerdict() {
+        stubDefaultCourtByCourtHouseOUCodeQuery();
+        stubReferralReasonsQuery(REFERRAL_REASON_ID, HEARING_CODE, "referral reason");
+        stubReferralReason(REFERRAL_REASON_ID.toString(), "stub-data/referencedata.referral-reason.json");
+        stubHearingTypesQuery(HEARING_TYPE_ID.toString(), HEARING_CODE, "Plea & Trial Preparation");
+        stubReferralDocumentMetadataQuery(randomUUID().toString(), "SJPN");
+        stubReferCaseToCourtCommand();
+        stubForIdMapperSuccess(Response.Status.OK);
+
+        createCaseWithSingleOffence();
+        pollUntilCaseReady(caseId);
+
+        final UUID sessionId = randomUUID();
+        startSessionAndConfirm(sessionId, USER_ID, DEFAULT_LONDON_COURT_HOUSE_OU_CODE, MAGISTRATE);
+        requestCaseAssignmentAndConfirm(sessionId, USER_ID, caseId);
+
+        final ReferForCourtHearing referForCourtHearing = new ReferForCourtHearing(null,
+                List.of(createOffenceDecisionInformation(offenceId1, NO_VERDICT)), REFERRAL_REASON_ID, "listing notes", 10,
+                new DefendantCourtOptions(new DefendantCourtInterpreter("French", true), true, NO_DISABILITY_NEEDS), null);
+        saveDecision(new DecisionCommand(sessionId, caseId, null, new User("John", "Smith", USER_ID), List.of(referForCourtHearing), null));
+        pollForCase(caseId, new Matcher[]{withJsonPath("$.caseDecisions[0].offenceDecisions[0].decisionType", is("REFER_FOR_COURT_HEARING"))});
+
+        pollUntilProsecutionCaseByIdIsOk(caseId, allOf(
+                withJsonPath("$.id", is(caseId.toString())),
+                withJsonPath("$.defendants[0].offences[0].id", is(offenceId1.toString())),
+                // referred with NO_VERDICT: there is no verdict to send to CC
+                hasNoJsonPath("$.defendants[0].offences[0].verdict")
+        ));
+    }
+
+    @Test
+    public void shouldReturnPleaAndVerdictWhenGuiltyPleaIsDecidedWithConviction() {
+        // starting a session looks up the court house by OU code
+        stubDefaultCourtByCourtHouseOUCodeQuery();
+        final CreateCase.CreateCasePayloadBuilder createCasePayloadBuilder = createCaseWithSingleOffence();
+        final String postcode = createCasePayloadBuilder.getDefendantBuilder().getAddressBuilder().getPostcode();
+        stubEnforcementAreaByPostcode(postcode, NATIONAL_COURT_CODE, "Bedfordshire Magistrates' Court");
+        stubRegionByPostcode(NATIONAL_COURT_CODE, "DEFENDANT_REGION");
+        pollUntilCaseReady(caseId);
+
+        setPleas(caseId, defendantId, new PleaInfo(offenceId1, GUILTY));
+
+        final UUID sessionId = randomUUID();
+        startSessionAndConfirm(sessionId, USER_ID, DEFAULT_LONDON_COURT_HOUSE_OU_CODE, MAGISTRATE);
+        requestCaseAssignmentAndConfirm(sessionId, USER_ID, caseId);
+
+        final Discharge discharge = createDischarge(null, createOffenceDecisionInformation(offenceId1, FOUND_GUILTY), CONDITIONAL,
+                new DischargePeriod(2, MONTH), new BigDecimal(230), null, false, null, null);
+        discharge.getOffenceDecisionInformation().setPressRestrictable(false);
+        saveDecision(new DecisionCommand(sessionId, caseId, null, new User("John", "Smith", USER_ID), asList(discharge), financialImposition()));
+        pollUntilCaseStatusCompleted(caseId);
+
+        // plea date is recorded from the plea event timestamp, which may be in UTC rather than the test JVM zone
+        final Matcher<String> today = anyOf(is(LocalDate.now().toString()), is(LocalDate.now(ZoneOffset.UTC).toString()));
+
+        pollUntilProsecutionCaseByIdIsOk(caseId, allOf(
+                withJsonPath("$.id", is(caseId.toString())),
+                withJsonPath("$.defendants[0].offences[0].id", is(offenceId1.toString())),
+                // unchanged fields
+                withJsonPath("$.defendants[0].offences[0].notifiedPlea.notifiedPleaValue", is("NOTIFIED_GUILTY")),
+                withJsonPath("$.defendants[0].offences[0].convictionDate", is(LocalDate.now().toString())),
+                // plea
+                withJsonPath("$.defendants[0].offences[0].plea.offenceId", is(offenceId1.toString())),
+                withJsonPath("$.defendants[0].offences[0].plea.pleaDate", today),
+                withJsonPath("$.defendants[0].offences[0].plea.pleaValue", is("GUILTY")),
+                hasNoJsonPath("$.defendants[0].offences[0].plea.originatingHearingId"),
+                // verdict
+                withJsonPath("$.defendants[0].offences[0].verdict.offenceId", is(offenceId1.toString())),
+                withJsonPath("$.defendants[0].offences[0].verdict.verdictDate", is(LocalDate.now().toString())),
+                withJsonPath("$.defendants[0].offences[0].verdict.verdictType.verdictCode", is(MAGISTRATES_FOUND_GUILTY_VERDICT_CODE)),
+                withJsonPath("$.defendants[0].offences[0].verdict.verdictType.cjsVerdictCode", is("G")),
+                // MAGISTRATES "G" (Guilty), not the CROWN "G" jury conviction that shares the same verdict code
+                withJsonPath("$.defendants[0].offences[0].verdict.verdictType.categoryType", is("GUILTY")),
+                hasNoJsonPath("$.defendants[0].offences[0].verdict.originatingHearingId")
         ));
     }
 
@@ -89,7 +229,15 @@ public class FindProsecutionCaseIT extends BaseIntegrationTest {
         ));
     }
 
-    private void createCaseWithSingleOffence() {
+    private FinancialImposition financialImposition() {
+        return new FinancialImposition(
+                new CostsAndSurcharge(new BigDecimal(120), null, new BigDecimal(32), null, null, true),
+                new Payment(new BigDecimal(272), PAY_TO_COURT, "No information from defendant", null,
+                        new PaymentTerms(false, null, new Installments(new BigDecimal(20), InstallmentPeriod.MONTHLY, LocalDate.now().plusDays(30))),
+                        new CourtDetails(NATIONAL_COURT_CODE, "Bedfordshire Magistrates' Court")));
+    }
+
+    private CreateCase.CreateCasePayloadBuilder createCaseWithSingleOffence() {
         final CreateCase.CreateCasePayloadBuilder createCasePayloadBuilder = withDefaults()
                 .withId(caseId)
                 .withProsecutingAuthority(TFL)
@@ -105,6 +253,7 @@ public class FindProsecutionCaseIT extends BaseIntegrationTest {
 
 
         createCaseForPayloadBuilder(createCasePayloadBuilder);
+        return createCasePayloadBuilder;
     }
 
     private void createCaseWithSingleOffenceForCompany() {

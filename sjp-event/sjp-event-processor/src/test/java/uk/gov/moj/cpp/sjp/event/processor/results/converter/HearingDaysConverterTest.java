@@ -3,7 +3,6 @@ package uk.gov.moj.cpp.sjp.event.processor.results.converter;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import uk.gov.justice.core.courts.HearingDay;
@@ -12,7 +11,7 @@ import uk.gov.justice.services.common.converter.ZonedDateTimes;
 import java.time.ZonedDateTime;
 import java.util.List;
 
-import javax.json.JsonObject;
+import jakarta.json.JsonObject;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

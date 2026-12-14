@@ -2,12 +2,11 @@ package uk.gov.moj.cpp.sjp.persistence.entity;
 
 import java.math.BigDecimal;
 
-import javax.persistence.Column;
-import javax.persistence.Embeddable;
-
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+import jakarta.validation.constraints.Positive;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
-import org.checkerframework.checker.index.qual.Positive;
 
 @Embeddable
 public class LegalEntityFinancialMeans {

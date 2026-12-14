@@ -12,9 +12,6 @@ import java.time.LocalDate;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 public class SetDatesToAvoidRequiredAggregateHandler {
 
     public static final SetDatesToAvoidRequiredAggregateHandler INSTANCE = new SetDatesToAvoidRequiredAggregateHandler();

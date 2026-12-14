@@ -1,6 +1,5 @@
 package uk.gov.moj.cpp.sjp.event.processor.service;
 
-import uk.gov.justice.services.adapter.rest.exception.BadRequestException;
 import uk.gov.moj.cpp.sjp.event.processor.helper.HttpConnectionHelper;
 
 import java.io.IOException;

@@ -3,7 +3,7 @@ package uk.gov.moj.cpp.sjp.persistence.repository;
 import uk.gov.moj.cpp.sjp.persistence.entity.DefendantDetail;
 import uk.gov.moj.cpp.sjp.persistence.entity.view.UpdatedDefendantDetails;
 
-import javax.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.ApplicationScoped;
 import java.time.ZonedDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -50,7 +50,7 @@ public class DefendantRepository extends JPAEntityRepository<DefendantDetail, UU
             agentProsecutorAuthorityAccess = Collections.singletonList("DUMMY_VALUE");
         }
 
-        final javax.persistence.Query query = entityManager.createQuery(UPDATED_DEFENDANT_DETAILS);
+        final jakarta.persistence.Query query = entityManager.createQuery(UPDATED_DEFENDANT_DETAILS);
 
         query.setParameter("prosecutingAuthority", prosecutingAuthority);
         query.setParameter("agentProsecutorAuthorityAccess", agentProsecutorAuthorityAccess);

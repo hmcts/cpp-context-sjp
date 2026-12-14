@@ -1,7 +1,6 @@
 package uk.gov.moj.cpp.sjp.query.view.converter.prompts;
 
 import static java.util.Optional.ofNullable;
-import static uk.gov.moj.cpp.sjp.query.view.util.CaseResultsConstants.VALUE;
 
 import uk.gov.moj.cpp.sjp.query.view.converter.Prompt;
 import uk.gov.moj.cpp.sjp.query.view.converter.results.FixedList;
@@ -9,8 +8,8 @@ import uk.gov.moj.cpp.sjp.query.view.service.OffenceDataSupplier;
 
 import java.util.Optional;
 
-import javax.json.JsonArrayBuilder;
-import javax.json.JsonObject;
+import jakarta.json.JsonArrayBuilder;
+import jakarta.json.JsonObject;
 
 public class FixedListPromptConverter extends PromptConverter {
 

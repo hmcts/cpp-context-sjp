@@ -18,7 +18,6 @@ import uk.gov.justice.services.core.sender.Sender;
 import uk.gov.justice.services.messaging.Envelope;
 import uk.gov.justice.services.messaging.Metadata;
 import uk.gov.justice.services.messaging.spi.DefaultJsonMetadata;
-import uk.gov.moj.cpp.sjp.domain.ApplicationOffencesResults;
 import uk.gov.moj.cpp.sjp.event.ApplicationOffenceResultsSaved;
 import uk.gov.moj.cpp.sjp.event.processor.results.converter.SjpToHearingConverter;
 

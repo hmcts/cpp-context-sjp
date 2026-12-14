@@ -1,7 +1,6 @@
 package uk.gov.moj.cpp;
 
 import org.junit.jupiter.api.Test;
-import uk.gov.moj.cpp.sjp.CaseReceivedEventTransformer;
 import uk.gov.moj.cpp.sjp.FinancialMeansUpdatedEventTransformer;
 
 public class FinancialMeansUpdatedEventTransformerTest {

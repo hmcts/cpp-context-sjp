@@ -23,7 +23,6 @@ import static uk.gov.moj.cpp.sjp.event.processor.activiti.CaseStateService.PROVE
 import static uk.gov.moj.cpp.sjp.event.processor.activiti.CaseStateService.WITHDRAWAL_REQUESTED_VARIABLE;
 import static uk.gov.moj.cpp.sjp.event.processor.utils.MetadataHelper.metadataToString;
 
-import com.jayway.jsonpath.Option;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import uk.gov.justice.services.messaging.JsonEnvelope;

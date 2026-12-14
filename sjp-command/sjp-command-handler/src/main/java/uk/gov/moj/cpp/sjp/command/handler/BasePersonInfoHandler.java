@@ -1,14 +1,13 @@
 package uk.gov.moj.cpp.sjp.command.handler;
 
 import static uk.gov.justice.services.messaging.JsonObjects.getJsonObject;
-import static uk.gov.justice.services.messaging.JsonObjects.getString;
 
 import uk.gov.justice.services.messaging.Envelope;
 import uk.gov.moj.cpp.sjp.domain.Address;
 
 import java.util.UUID;
 
-import javax.json.JsonObject;
+import jakarta.json.JsonObject;
 
 public class BasePersonInfoHandler {
 

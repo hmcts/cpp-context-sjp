@@ -13,8 +13,8 @@ import uk.gov.moj.cpp.sjp.query.view.service.CourtExtractDataService;
 
 import java.util.UUID;
 
-import javax.inject.Inject;
-import javax.transaction.Transactional;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 @ServiceComponent(Component.QUERY_VIEW)
 public class SjpCaseCourtExtractView {

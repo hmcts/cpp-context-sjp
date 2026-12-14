@@ -22,7 +22,8 @@ import uk.gov.moj.cpp.sjp.persistence.entity.PersonalDetails;
 import uk.gov.moj.cpp.sjp.persistence.entity.ReadyCase;
 import uk.gov.moj.cpp.sjp.persistence.entity.ReserveCase;
 import uk.gov.moj.cpp.sjp.persistence.entity.StreamStatus;
-import javax.persistence.EntityManager;
+
+import jakarta.persistence.EntityManager;
 
 import java.time.LocalDate;
 import java.time.ZonedDateTime;

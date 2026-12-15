@@ -206,6 +206,7 @@ public class FindProsecutionCaseIT extends BaseIntegrationTest {
                 withJsonPath("$.defendants[0].offences[0].verdict.verdictDate", is(LocalDate.now().toString())),
                 withJsonPath("$.defendants[0].offences[0].verdict.verdictType.verdictCode", is(MAGISTRATES_FOUND_GUILTY_VERDICT_CODE)),
                 withJsonPath("$.defendants[0].offences[0].verdict.verdictType.cjsVerdictCode", is("G")),
+                withJsonPath("$.defendants[0].offences[0].verdict.verdictType.description", is("Found guilty")),
                 // MAGISTRATES "G" (Guilty), not the CROWN "G" jury conviction that shares the same verdict code
                 withJsonPath("$.defendants[0].offences[0].verdict.verdictType.categoryType", is("GUILTY")),
                 hasNoJsonPath("$.defendants[0].offences[0].verdict.originatingHearingId")

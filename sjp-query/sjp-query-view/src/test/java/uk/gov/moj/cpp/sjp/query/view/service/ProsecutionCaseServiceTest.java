@@ -4,6 +4,7 @@ import static java.time.LocalDate.now;
 import static java.util.Collections.singletonList;
 import static java.util.Optional.of;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -331,6 +332,7 @@ public class ProsecutionCaseServiceTest {
                 .findFirst().orElseThrow(IllegalStateException::new);
         assertThat(verdict.getVerdictType().getId(), is(UUID.fromString(expectedRefData.getString("id"))));
         assertThat(verdict.getVerdictType().getCjsVerdictCode(), is(expectedRefData.getString("cjsVerdictCode")));
+        assertThat(verdict.getVerdictType().getDescription(), is(expectedRefData.getString("description")));
     }
 
     @Test
@@ -415,6 +417,7 @@ public class ProsecutionCaseServiceTest {
         final List<Offence> offences = findOffences(singletonList(offence));
 
         assertThat(offences.get(0).getVerdict().getVerdictType().getId(), is(UUID.fromString(noJurisdiction.getString("id"))));
+        assertThat(offences.get(0).getVerdict().getVerdictType().getDescription(), is(nullValue()));
     }
 
     private OffenceDetail createOffenceDetail(final int sequenceNumber) {
@@ -435,6 +438,7 @@ public class ProsecutionCaseServiceTest {
         return createObjectBuilder()
                 .add("id", UUID.randomUUID().toString())
                 .add("category", category)
+                .add("description", "Description of " + verdictCode)
                 .add("categoryType", categoryType)
                 .add("jurisdiction", jurisdiction)
                 .add("verdictCode", verdictCode)

@@ -347,6 +347,7 @@ public class ProsecutionCaseService {
                 .withCategoryType(verdictType.getString("categoryType"))
                 .withVerdictCode(verdictType.getString(VERDICT_CODE))
                 .withCjsVerdictCode(verdictType.getString("cjsVerdictCode", null))
+                .withDescription(verdictType.getString("description", null))
                 .build();
     }
 

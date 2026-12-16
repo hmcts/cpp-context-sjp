@@ -4,6 +4,7 @@ import static javax.json.JsonValue.NULL;
 import static uk.gov.justice.core.courts.Verdict.verdict;
 import static uk.gov.justice.services.messaging.Envelope.metadataBuilder;
 import static uk.gov.justice.services.messaging.JsonEnvelope.envelopeFrom;
+import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictTypeReferenceDataCode.VERDICT_TYPE_CODES;
 
 import uk.gov.justice.core.courts.Verdict;
 import uk.gov.justice.services.messaging.JsonEnvelope;
@@ -19,18 +20,13 @@ import java.util.UUID;
 import javax.inject.Inject;
 import javax.json.JsonObject;
 
-import com.google.common.collect.ImmutableMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class VerdictConverter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(VerdictConverter.class);
-    public static final Map<String, String> verdictTypeMap = ImmutableMap.of(
-            "NO_VERDICT", "None",
-            "FOUND_GUILTY", "G",
-            "FOUND_NOT_GUILTY", "N",
-            "PROVED_SJP", "PSJ");
+    public static final Map<String, String> verdictTypeMap = VERDICT_TYPE_CODES;
 
     private final JCachedReferenceData jCachedReferenceData;
 

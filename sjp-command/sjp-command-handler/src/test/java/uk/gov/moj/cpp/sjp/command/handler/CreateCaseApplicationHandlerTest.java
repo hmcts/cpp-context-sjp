@@ -25,6 +25,7 @@ import static uk.gov.justice.core.courts.CourtApplication.courtApplication;
 import static uk.gov.justice.core.courts.CourtApplicationCase.courtApplicationCase;
 import static uk.gov.justice.core.courts.CourtApplicationType.courtApplicationType;
 import static uk.gov.justice.core.courts.ProsecutionCaseIdentifier.prosecutionCaseIdentifier;
+import static uk.gov.justice.core.courts.NotifiedPleaValue.NOTIFIED_GUILTY;
 import static uk.gov.justice.core.courts.SummonsTemplateType.NOT_APPLICABLE;
 import static uk.gov.justice.json.schemas.domains.sjp.ApplicationStatus.STATUTORY_DECLARATION_PENDING;
 import static uk.gov.justice.services.core.annotation.Component.COMMAND_HANDLER;
@@ -51,8 +52,12 @@ import uk.gov.justice.core.courts.CourtApplicationParty;
 import uk.gov.justice.core.courts.CourtOrder;
 import uk.gov.justice.core.courts.CourtOrderOffence;
 import uk.gov.justice.core.courts.LinkType;
+import uk.gov.justice.core.courts.NotifiedPlea;
 import uk.gov.justice.core.courts.Offence;
+import uk.gov.justice.core.courts.Plea;
 import uk.gov.justice.core.courts.ProsecutingAuthority;
+import uk.gov.justice.core.courts.Verdict;
+import uk.gov.justice.core.courts.VerdictType;
 import uk.gov.justice.json.schemas.domains.sjp.commands.CreateCaseApplication;
 import uk.gov.justice.services.common.converter.JsonObjectToObjectConverter;
 import uk.gov.justice.services.common.converter.jackson.ObjectMapperProducer;
@@ -87,6 +92,8 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
@@ -143,6 +150,10 @@ public class CreateCaseApplicationHandlerTest {
     private static final UUID TYPE_ID = randomUUID();
     private static final UUID APPLICANT_ID = randomUUID();
     private static final String PRIORITY = "HIGH";
+    private static final String STAT_DEC_CODE = "MC80528";
+    private static final String REOPEN_CODE = "MC80524";
+    private static final String PLEA_DATE = "2026-02-10";
+    private static final String CONVICTION_DATE = "2026-03-02";
 
 
     final Metadata metadata = Envelope
@@ -1738,6 +1749,154 @@ public class CreateCaseApplicationHandlerTest {
                                 .build())).build())
                 .withCaseId(CASE_ID)
                 .withApplicationIdExists(isApplicationExist)
+                .build();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {STAT_DEC_CODE, REOPEN_CODE})
+    void should_recordApplicationOffencesWithoutPleaAndVerdict_when_inactiveCaseOffencesCarryThem(final String applicationCode) throws EventStreamException {
+        final UUID offenceId = randomUUID();
+        final CreateCaseApplication createCaseApplication = buildSjpApplicationOnInactiveCase(applicationCode,
+                singletonList(offenceWithPleaAndVerdict(offenceId)), null);
+
+        final JsonEnvelope recorded = handleAndGetCaseApplicationRecorded(createCaseApplication);
+
+        assertThat(recorded, jsonEnvelope(metadata().withName(CASE_APPLICATION_CREATED),
+                payloadIsJson(allOf(
+                        withJsonPath("$.courtApplication.type.code", is(applicationCode)),
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].id", is(offenceId.toString())),
+                        // the application stays in SJP, so the SJP plea and verdict are not carried onto it
+                        hasNoJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].plea"),
+                        hasNoJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].verdict"),
+                        // unchanged
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].convictionDate", is(CONVICTION_DATE)),
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].notifiedPlea.notifiedPleaValue", is(NOTIFIED_GUILTY.name())),
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].notifiedPlea.notifiedPleaDate", is(PLEA_DATE)),
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].offenceCode", is(ORG_OFFENCE_CODE)),
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].wording", is(ORG_OFFENCE_WORDING))
+                ))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {STAT_DEC_CODE, REOPEN_CODE})
+    void should_recordApplicationOffencesUnchanged_when_inactiveCaseOffencesHaveNoPleaOrVerdict(final String applicationCode) throws EventStreamException {
+        final UUID offenceId = randomUUID();
+        final Offence offence = Offence.offence()
+                .withValuesFrom(offenceWithPleaAndVerdict(offenceId))
+                .withPlea(null)
+                .withVerdict(null)
+                .build();
+        final CreateCaseApplication createCaseApplication = buildSjpApplicationOnInactiveCase(applicationCode, singletonList(offence), null);
+
+        final JsonEnvelope recorded = handleAndGetCaseApplicationRecorded(createCaseApplication);
+
+        assertThat(recorded, jsonEnvelope(metadata().withName(CASE_APPLICATION_CREATED),
+                payloadIsJson(allOf(
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].id", is(offenceId.toString())),
+                        hasNoJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].plea"),
+                        hasNoJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].verdict"),
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].convictionDate", is(CONVICTION_DATE)),
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].notifiedPlea.notifiedPleaValue", is(NOTIFIED_GUILTY.name())),
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].offenceCode", is(ORG_OFFENCE_CODE)),
+                        withJsonPath("$.courtApplication.courtApplicationCases[0].offences[0].wording", is(ORG_OFFENCE_WORDING))
+                ))));
+    }
+
+    @Test
+    void should_recordCourtOrderOffenceWithoutPleaAndVerdict_when_courtOrderOffenceCarriesThem() throws EventStreamException {
+        final UUID offenceId = randomUUID();
+        final CourtOrder courtOrder = CourtOrder.courtOrder()
+                .withId(randomUUID())
+                .withCourtOrderOffences(singletonList(CourtOrderOffence.courtOrderOffence()
+                        .withProsecutionCaseIdentifier(prosecutionCaseIdentifier().withProsecutionAuthorityId(randomUUID()).build())
+                        .withOffence(offenceWithPleaAndVerdict(offenceId))
+                        .build()))
+                .build();
+        final CreateCaseApplication createCaseApplication = buildSjpApplicationOnInactiveCase(STAT_DEC_CODE, null, courtOrder);
+
+        final JsonEnvelope recorded = handleAndGetCaseApplicationRecorded(createCaseApplication);
+
+        assertThat(recorded, jsonEnvelope(metadata().withName(CASE_APPLICATION_CREATED),
+                payloadIsJson(allOf(
+                        withJsonPath("$.courtApplication.courtOrder.courtOrderOffences[0].offence.id", is(offenceId.toString())),
+                        hasNoJsonPath("$.courtApplication.courtOrder.courtOrderOffences[0].offence.plea"),
+                        hasNoJsonPath("$.courtApplication.courtOrder.courtOrderOffences[0].offence.verdict"),
+                        withJsonPath("$.courtApplication.courtOrder.courtOrderOffences[0].offence.convictionDate", is(CONVICTION_DATE)),
+                        withJsonPath("$.courtApplication.courtOrder.courtOrderOffences[0].offence.notifiedPlea.notifiedPleaValue", is(NOTIFIED_GUILTY.name()))
+                ))));
+    }
+
+    private JsonEnvelope handleAndGetCaseApplicationRecorded(final CreateCaseApplication createCaseApplication) throws EventStreamException {
+        when(eventSource.getStreamById(CASE_ID)).thenReturn(eventStream);
+        when(aggregateService.get(eventStream, CaseAggregate.class)).thenReturn(caseAggregate);
+
+        createCaseApplicationHandler.createCaseApplication(envelopeFrom(metadata, createCaseApplication));
+
+        verify(eventStream).append(argumentCaptor.capture());
+        return argumentCaptor.getValue()
+                .filter(envelope -> CASE_APPLICATION_CREATED.equals(envelope.metadata().name()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(CASE_APPLICATION_CREATED + " not raised"));
+    }
+
+    private static Offence offenceWithPleaAndVerdict(final UUID offenceId) {
+        return Offence.offence()
+                .withId(offenceId)
+                .withOffenceDefinitionId(randomUUID())
+                .withOffenceCode(ORG_OFFENCE_CODE)
+                .withOffenceTitle("Offence title")
+                .withWording(ORG_OFFENCE_WORDING)
+                .withStartDate("2026-01-05")
+                .withConvictionDate(CONVICTION_DATE)
+                .withNotifiedPlea(NotifiedPlea.notifiedPlea()
+                        .withOffenceId(offenceId)
+                        .withNotifiedPleaDate(PLEA_DATE)
+                        .withNotifiedPleaValue(NOTIFIED_GUILTY)
+                        .build())
+                .withPlea(Plea.plea()
+                        .withOffenceId(offenceId)
+                        .withPleaDate(PLEA_DATE)
+                        .withPleaValue("GUILTY")
+                        .build())
+                .withVerdict(Verdict.verdict()
+                        .withOffenceId(offenceId)
+                        .withVerdictDate(CONVICTION_DATE)
+                        .withVerdictType(VerdictType.verdictType()
+                                .withId(randomUUID())
+                                .withCategory("Guilty")
+                                .withCategoryType("GUILTY")
+                                .withVerdictCode("G")
+                                .build())
+                        .build())
+                .build();
+    }
+
+    private CreateCaseApplication buildSjpApplicationOnInactiveCase(final String applicationCode, final List<Offence> offences, final CourtOrder courtOrder) {
+        return CreateCaseApplication.createCaseApplication()
+                .withCaseId(CASE_ID)
+                .withApplicationIdExists(false)
+                .withCourtApplication(courtApplication()
+                        .withId(APP_ID)
+                        .withApplicationReference(STRING.next())
+                        .withType(courtApplicationType()
+                                .withId(TYPE_ID)
+                                .withCode(applicationCode)
+                                .withType("STANDALONE")
+                                .withLinkType(LinkType.STANDALONE)
+                                .withProsecutorThirdPartyFlag(false)
+                                .build())
+                        .withApplicant(buildCourtApplicationParty(randomUUID()))
+                        .withRespondents(singletonList(buildCourtApplicationParty(randomUUID())))
+                        .withSubject(buildCourtApplicationParty(randomUUID()))
+                        .withCourtOrder(courtOrder)
+                        .withCourtApplicationCases(offences == null ? null : singletonList(courtApplicationCase()
+                                .withIsSJP(true)
+                                .withCaseStatus("INACTIVE")
+                                .withProsecutionCaseId(CASE_ID)
+                                .withProsecutionCaseIdentifier(prosecutionCaseIdentifier().withProsecutionAuthorityId(randomUUID()).build())
+                                .withOffences(offences)
+                                .build()))
+                        .build())
                 .build();
     }
 }

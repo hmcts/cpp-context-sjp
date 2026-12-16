@@ -296,7 +296,9 @@ public class CreateCaseApplicationHandler extends CaseCommandHandler {
         final Offence.Builder offenceBuilder = Offence.offence()
                 .withValuesFrom(offence)
                 .withJudicialResults(null)
-                .withCustodyTimeLimit(null);
+                .withCustodyTimeLimit(null)
+                .withPlea(null)
+                .withVerdict(null);
 
         if (!offence.getOffenceCode().equals(resentencingActivationCode) && hasActivationCode(courtApplicationType)) {
             offenceBuilder.withWording(String.format(wordingPattern, offence.getOffenceCode(), offence.getWording()))

@@ -2,6 +2,7 @@
 package uk.gov.moj.sjp.it.test;
 
 import static com.jayway.jsonpath.matchers.JsonPathMatchers.withJsonPath;
+import static com.jayway.jsonpath.matchers.JsonPathMatchers.withoutJsonPath;
 import static java.time.LocalDate.now;
 import static java.util.Arrays.asList;
 import static java.util.UUID.fromString;
@@ -97,6 +98,8 @@ public class CaseApplicationIT extends BaseIntegrationTest {
     private static final String REOPENING_TYPE_CODE = "MC80524";
     private static final String APP_STATUS = "DRAFT";
     private static final String createCaseApplicationFile = "CaseApplicationIT/sjp.command.create-case-application.json";
+    private static final String createCaseApplicationInactiveWithPleaVerdictFile = "CaseApplicationIT/sjp.command.create-case-application-inactive-with-plea-verdict.json";
+    private static final String APPLICATION_OFFENCE = "$.caseApplication.initiatedApplication.courtApplicationCases[0].offences[0]";
 
     @BeforeEach
     public void setUp() throws SQLException {
@@ -142,7 +145,7 @@ public class CaseApplicationIT extends BaseIntegrationTest {
     public void shouldCreateStatDecApplicationAndResumeNormalOperations() {
         createCaseApplication(USER.getUserId(), caseId, appId,
                 STAT_DEC_TYPE_ID, STAT_DEC_TYPE_CODE, "A", DATE_RECEIVED, APP_STATUS,
-                createCaseApplicationFile);
+                createCaseApplicationInactiveWithPleaVerdictFile);
 
         Matcher[] applicationMatchers = new Matcher[]{
                 withJsonPath("$.caseApplication.applicationId", equalTo(appId.toString())),
@@ -152,6 +155,11 @@ public class CaseApplicationIT extends BaseIntegrationTest {
                 withJsonPath("$.caseApplication.initiatedApplication.applicationReference", notNullValue()),
                 withJsonPath("$.caseApplication.initiatedApplication.type.code", equalTo(STAT_DEC_TYPE_CODE)),
                 withJsonPath("$.caseApplication.initiatedApplication.applicant", notNullValue()),
+                withJsonPath(APPLICATION_OFFENCE + ".id", equalTo("5b0e7c51-3f6d-4f0a-9a52-8d4b1c2e7f10")),
+                withoutJsonPath(APPLICATION_OFFENCE + ".plea"),
+                withoutJsonPath(APPLICATION_OFFENCE + ".verdict"),
+                withJsonPath(APPLICATION_OFFENCE + ".convictionDate", equalTo("2026-03-02")),
+                withJsonPath(APPLICATION_OFFENCE + ".notifiedPlea.notifiedPleaValue", equalTo("NOTIFIED_GUILTY")),
                 withJsonPath("$.defendant.defendantDetailUpdateRequest.address.address1", is("Test One")),
                 withJsonPath("$.defendant.defendantDetailUpdateRequest.addressUpdated", is(true)),
                 withJsonPath("$.readyForDecision", is(true)),

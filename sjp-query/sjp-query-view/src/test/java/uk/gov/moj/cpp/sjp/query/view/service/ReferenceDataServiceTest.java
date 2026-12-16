@@ -198,6 +198,36 @@ public class ReferenceDataServiceTest {
         assertThat(regionalOrganisations.get(0).getRegionName(), equalTo("North West"));
     }
 
+    @Test
+    public void shouldRequestVerdictTypesByJurisdiction() {
+        final String verdictTypeId = randomUUID().toString();
+        final JsonObject payload = createObjectBuilder().add("verdictTypes", createArrayBuilder()
+                .add(createObjectBuilder()
+                        .add("id", verdictTypeId)
+                        .add("category", "Guilty")
+                        .add("categoryType", "GUILTY")
+                        .add("jurisdiction", "MAGISTRATES")
+                        .add("verdictCode", "PSJ")
+                        .add("cjsVerdictCode", "G"))
+                .add(createObjectBuilder()
+                        .add("id", randomUUID().toString())
+                        .add("verdictCode", "G"))).build();
+        when(requester.requestAsAdmin(any(JsonEnvelope.class))).thenReturn(envelopeFrom(
+                metadataBuilder().withName("referencedata.query.verdict-types-jurisdiction").withId(randomUUID()),
+                payload));
+
+        final List<JsonObject> verdictTypes = referenceDataService.getVerdictTypesByJurisdiction("MAGISTRATES");
+
+        verify(requester).requestAsAdmin(argThat(jsonEnvelope(
+                metadata().withName("referencedata.query.verdict-types-jurisdiction"),
+                payloadIsJson(withJsonPath("$.jurisdiction", equalTo("MAGISTRATES")))
+        )));
+        assertThat(verdictTypes, hasSize(2));
+        assertThat(verdictTypes.get(0).getString("id"), equalTo(verdictTypeId));
+        assertThat(verdictTypes.get(0).getString("verdictCode"), equalTo("PSJ"));
+        assertThat(verdictTypes.get(1).getString("verdictCode"), equalTo("G"));
+    }
+
     private JsonEnvelope prosecutorsResponseEnvelope() {
         return envelopeFrom(
                 metadataBuilder().

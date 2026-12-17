@@ -57,12 +57,14 @@ import uk.gov.moj.cpp.sjp.persistence.entity.CaseDetail;
 import uk.gov.moj.cpp.sjp.persistence.entity.ContactDetails;
 import uk.gov.moj.cpp.sjp.persistence.entity.DefendantDetail;
 import uk.gov.moj.cpp.sjp.persistence.entity.InterpreterDetail;
+import uk.gov.moj.cpp.sjp.persistence.entity.OffenceDecision;
 import uk.gov.moj.cpp.sjp.persistence.entity.OffenceDetail;
 import uk.gov.moj.cpp.sjp.persistence.entity.OnlinePleaDetail;
 import uk.gov.moj.cpp.sjp.persistence.entity.PersonalDetails;
 import uk.gov.moj.cpp.sjp.persistence.repository.CaseRepository;
 import uk.gov.moj.cpp.sjp.persistence.repository.OnlinePleaDetailRepository;
 
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -203,14 +205,14 @@ public class ProsecutionCaseService {
                                           final Map<String, JsonObject> offenceDefinitionsByOffenceCode) {
 
         final DefendantDetail defendantDetail = caseDetail.getDefendant();
-        final Map<UUID, DecisionType> latestDecisionTypeByOffence = getLatestDecisionTypeByOffence(caseDetail);
+        final Map<UUID, LatestDecision> latestDecisionByOffence = getLatestDecisionByOffence(caseDetail);
 
-        final Map<String, JsonObject> verdictTypesByCode = getVerdictTypesByCode(defendantDetail.getOffences());
+        final Map<String, JsonObject> verdictTypesByCode = getVerdictTypesByCode(defendantDetail.getOffences(), latestDecisionByOffence);
 
         final List<Offence> offenceViews = defendantDetail.getOffences()
                 .stream()
                 .map(offence -> createOffenceView(offence, prosecutionCaseFileDefendant, offenceDefinitionsByOffenceCode,
-                        latestDecisionTypeByOffence, verdictTypesByCode))
+                        latestDecisionByOffence.get(offence.getId()), verdictTypesByCode))
                 .collect(toList());
         final List<DefendantAlias> aliases = getDefendantAliases(prosecutionCaseFileDefendant);
 
@@ -269,29 +271,53 @@ public class ProsecutionCaseService {
 
     /**
      * Offences can be decided more than once (e.g. adjourned then fined, or fined then set aside),
-     * so the latest decision for each offence, by saved time, determines whether it is concluded.
+     * so the latest decision for each offence, by saved time, determines whether it is concluded and its verdict.
      */
-    private Map<UUID, DecisionType> getLatestDecisionTypeByOffence(final CaseDetail caseDetail) {
-        final Map<UUID, DecisionType> latestDecisionTypeByOffence = new HashMap<>();
+    private Map<UUID, LatestDecision> getLatestDecisionByOffence(final CaseDetail caseDetail) {
+        final Map<UUID, LatestDecision> latestDecisionByOffence = new HashMap<>();
         ofNullable(caseDetail.getCaseDecisions()).orElse(emptyList())
                 .stream()
                 .sorted(comparing(CaseDecision::getSavedAt, nullsFirst(naturalOrder())))
-                .flatMap(caseDecision -> ofNullable(caseDecision.getOffenceDecisions()).orElse(emptyList()).stream())
-                .filter(offenceDecision -> nonNull(offenceDecision.getOffenceId()) && nonNull(offenceDecision.getDecisionType()))
-                .forEach(offenceDecision -> latestDecisionTypeByOffence.put(offenceDecision.getOffenceId(), offenceDecision.getDecisionType()));
-        return latestDecisionTypeByOffence;
+                .forEach(caseDecision -> ofNullable(caseDecision.getOffenceDecisions()).orElse(emptyList()).stream()
+                        .filter(offenceDecision -> nonNull(offenceDecision.getOffenceId()) && nonNull(offenceDecision.getDecisionType()))
+                        .forEach(offenceDecision -> latestDecisionByOffence.put(offenceDecision.getOffenceId(),
+                                new LatestDecision(offenceDecision, caseDecision.getSavedAt()))));
+        return latestDecisionByOffence;
+    }
+
+    /**
+     * An offence's latest decision with the time its case decision was saved, which dates a verdict
+     * that is not a conviction (e.g. FOUND_NOT_GUILTY): SJP stores no conviction date for it.
+     */
+    private record LatestDecision(OffenceDecision offenceDecision, ZonedDateTime savedAt) {
+
+        DecisionType decisionType() {
+            return offenceDecision.getDecisionType();
+        }
+
+        uk.gov.moj.cpp.sjp.domain.verdict.VerdictType verdictType() {
+            return offenceDecision.getVerdictType();
+        }
+
+        LocalDate verdictDate() {
+            if (offenceDecision.getConvictionDate() != null) {
+                return offenceDecision.getConvictionDate();
+            }
+            return savedAt != null ? savedAt.toLocalDate() : null;
+        }
     }
 
     /**
      * Magistrates' reference data verdict types, keyed by verdict code, fetched only when at least one offence
-     * has a conviction. Verdict codes are not unique across jurisdictions (e.g. CROWN "G" is a jury conviction),
+     * has a verdict. Verdict codes are not unique across jurisdictions (e.g. CROWN "G" is a jury conviction),
      * so entries explicitly for another jurisdiction are ignored; entries without a jurisdiction are accepted
      * because the query is already scoped to MAGISTRATES.
      */
-    private Map<String, JsonObject> getVerdictTypesByCode(final List<OffenceDetail> offences) {
-        final boolean anyConviction = offences.stream()
-                .anyMatch(offence -> referenceDataCodeFor(offence.getConviction()).isPresent());
-        if (!anyConviction) {
+    private Map<String, JsonObject> getVerdictTypesByCode(final List<OffenceDetail> offences,
+                                                          final Map<UUID, LatestDecision> latestDecisionByOffence) {
+        final boolean anyVerdict = offences.stream()
+                .anyMatch(offence -> referenceDataCodeFor(verdictTypeOf(offence, latestDecisionByOffence.get(offence.getId()))).isPresent());
+        if (!anyVerdict) {
             return emptyMap();
         }
         return referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES_JURISDICTION)
@@ -303,10 +329,10 @@ public class ProsecutionCaseService {
 
     private Offence createOffenceView(final OffenceDetail offence, final JsonObject prosecutionCaseFileDefendant,
                                       final Map<String, JsonObject> offenceDefinitionsByOffenceCode,
-                                      final Map<UUID, DecisionType> latestDecisionTypeByOffence,
+                                      final LatestDecision latestDecision,
                                       final Map<String, JsonObject> verdictTypesByCode) {
 
-        final DecisionType latestDecisionType = latestDecisionTypeByOffence.get(offence.getId());
+        final DecisionType latestDecisionType = ofNullable(latestDecision).map(LatestDecision::decisionType).orElse(null);
 
         final Optional<JsonObject> prosecutionCaseFileOffenceDetails = getProsecutionCaseFileOffenceDetails(offence, prosecutionCaseFileDefendant);
 
@@ -323,7 +349,7 @@ public class ProsecutionCaseService {
                 .withOrderIndex(offence.getOrderIndex())
                 .withNotifiedPlea(createNotifiedPleaView(offence))
                 .withPlea(createPleaView(offence))
-                .withVerdict(createVerdictView(offence, verdictTypesByCode))
+                .withVerdict(createVerdictView(offence, latestDecision, verdictTypesByCode))
                 .withEndDate(getOffenceCommittedEndDate(prosecutionCaseFileOffenceDetails))
                 .withOffenceFacts(createOffenceFactsView(offence, prosecutionCaseFileOffenceDetails))
                 .withOffenceDateCode(offence.getLibraOffenceDateCode())
@@ -366,15 +392,42 @@ public class ProsecutionCaseService {
     /**
      * No originatingHearingId: the hearing treats the verdict as cloned and clears it when a STAT DEC is granted.
      */
-    private static Verdict createVerdictView(final OffenceDetail offence, final Map<String, JsonObject> verdictTypesByCode) {
-        return referenceDataCodeFor(offence.getConviction())
+    private static Verdict createVerdictView(final OffenceDetail offence, final LatestDecision latestDecision,
+                                             final Map<String, JsonObject> verdictTypesByCode) {
+        return referenceDataCodeFor(verdictTypeOf(offence, latestDecision))
                 .map(verdictTypesByCode::get)
                 .map(verdictType -> Verdict.verdict()
                         .withOffenceId(offence.getId())
-                        .withVerdictDate(ofNullable(offence.getConvictionDate()).map(Object::toString).orElse(null))
+                        .withVerdictDate(verdictDateOf(offence, latestDecision))
                         .withVerdictType(createVerdictTypeView(verdictType))
                         .build())
                 .orElse(null);
+    }
+
+    /**
+     * The conviction when there is one; otherwise the verdict of the latest decision (e.g. FOUND_NOT_GUILTY for a
+     * dismissal, which is not a conviction), but only while SJP still holds the offence as completed: a granted
+     * statutory declaration or reopening clears completed without recording a new offence decision.
+     */
+    private static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType verdictTypeOf(final OffenceDetail offence, final LatestDecision latestDecision) {
+        if (offence.getConviction() != null) {
+            return offence.getConviction();
+        }
+        if (TRUE.equals(offence.getCompleted()) && latestDecision != null) {
+            return latestDecision.verdictType();
+        }
+        return null;
+    }
+
+    /**
+     * The conviction date when there is one; otherwise the date of the latest decision.
+     */
+    private static String verdictDateOf(final OffenceDetail offence, final LatestDecision latestDecision) {
+        LocalDate verdictDate = offence.getConvictionDate();
+        if (verdictDate == null && latestDecision != null) {
+            verdictDate = latestDecision.verdictDate();
+        }
+        return verdictDate != null ? verdictDate.toString() : null;
     }
 
     private static VerdictType createVerdictTypeView(final JsonObject verdictType) {

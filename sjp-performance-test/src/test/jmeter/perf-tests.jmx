@@ -455,7 +455,7 @@ vars.put('sessionId', UUID.randomUUID().toString())</stringProp>
             <collectionProp name="Arguments.arguments">
               <elementProp name="" elementType="HTTPArgument">
                 <boolProp name="HTTPArgument.always_encode">false</boolProp>
-                <stringProp name="Argument.value">${__eval(${__FileToString(${__P(DATA_DIR)}/set-pleas-request.json,UTF-8,)})}</stringProp>
+                <stringProp name="Argument.value">${__eval(${__FileToString(${__P(DATA_DIR)}/set-guilty-pleas-request.json,UTF-8,)})}</stringProp>
                 <stringProp name="Argument.metadata">=</stringProp>
               </elementProp>
             </collectionProp>
@@ -1130,6 +1130,15 @@ final String summaryQuery = '''
            (SELECT setting FROM pg_settings WHERE name = 'max_connections') AS max_connections,
            (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend') AS connections_in_use'''
 
+// What the stream errors were, so a run shows which component and event failed and why.
+final String streamErrorBreakdownQuery = '''
+    SELECT component, event_name,
+           left(coalesce(cause_message, exception_message, ''), 160) AS message, count(*) AS errors
+    FROM stream_error
+    GROUP BY 1, 2, 3
+    ORDER BY errors DESC
+    LIMIT 10'''
+
 final def query = { String sql -&gt;
     final def connection = DataSourceElement.getConnection('sjpviewstore')
     try {
@@ -1177,12 +1186,16 @@ final String message = "stuck streams: ${stuck.size()}; next event buffered but 
         "streams with a stream error: ${summary.errored_streams}; stream_error rows: ${summary.stream_errors}; " +
         "listener backlog: ${summary.listener_backlog}; waited ${waitedSeconds}s; " +
         "postgres connections in use: ${summary.connections_in_use} of ${summary.max_connections}"
-println('Stuck stream check: ' + message)
-log.info('Stuck stream check: ' + message)
+final String streamErrorBreakdown = query(streamErrorBreakdownQuery).collect {
+    "${it.errors} x ${it.component} ${it.event_name}: ${it.message}".toString()
+}.join(' | ')
+final String fullMessage = streamErrorBreakdown ? message + '; stream errors: ' + streamErrorBreakdown : message
+println('Stuck stream check: ' + fullMessage)
+log.info('Stuck stream check: ' + fullMessage)
 
 SampleResult.setSuccessful(stuck.isEmpty())
 SampleResult.setResponseCode(stuck.isEmpty() ? '200' : '500')
-SampleResult.setResponseMessage(message)
+SampleResult.setResponseMessage(fullMessage)
 return stuck.sort().take(100).join('\n')</stringProp>
         </JSR223Sampler>
         <hashTree/>

@@ -17,9 +17,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.moj.cpp.sjp.domain.decision.DecisionType.ADJOURN;
+import static uk.gov.moj.cpp.sjp.domain.decision.DecisionType.DISMISS;
 import static uk.gov.moj.cpp.sjp.domain.decision.DecisionType.FINANCIAL_PENALTY;
 import static uk.gov.moj.cpp.sjp.domain.decision.DecisionType.REFER_FOR_COURT_HEARING;
 import static uk.gov.moj.cpp.sjp.domain.decision.DecisionType.SET_ASIDE;
+import static uk.gov.moj.cpp.sjp.domain.decision.DecisionType.WITHDRAW;
 import static uk.gov.moj.cpp.sjp.query.view.service.ProsecutionCaseService.INACTIVE;
 import static uk.gov.justice.core.courts.NotifiedPleaValue.NO_NOTIFICATION;
 import static uk.gov.justice.services.messaging.JsonObjects.createObjectBuilder;
@@ -82,6 +84,7 @@ class ProsecutionCaseServiceTest {
     private static final String MAGISTRATES = "MAGISTRATES";
     private static final ZonedDateTime PLEA_DATE = ZonedDateTime.of(2026, 3, 14, 10, 30, 0, 0, ZoneOffset.UTC);
     private static final LocalDate CONVICTION_DATE = LocalDate.of(2026, 4, 2);
+    private static final ZonedDateTime DECISION_SAVED_AT = ZonedDateTime.of(2026, 5, 11, 14, 0, 0, 0, ZoneOffset.UTC);
     private static final JsonObject REF_DATA_VERDICT_G = refDataVerdict("G", "Guilty", "GUILTY", "G");
     private static final JsonObject REF_DATA_VERDICT_N = refDataVerdict("N", "Not Guilty", "NOT_GUILTY", "N");
     private static final JsonObject REF_DATA_VERDICT_PSJ = refDataVerdict("PSJ", "Guilty", "GUILTY", "G");
@@ -373,6 +376,83 @@ class ProsecutionCaseServiceTest {
     }
 
     @Test
+    void should_mapNotGuiltyVerdict_when_offenceIsDismissed() {
+        // a dismissal is not a conviction, so offence.conviction stays null; the verdict comes from the decision
+        final OffenceDetail offence = createCompletedOffenceDetail(1);
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(allRefDataVerdicts());
+
+        final List<Offence> offences = findOffences(singletonList(offence),
+                singletonList(caseDecision(NOW, offenceDecision(offence, DISMISS, FOUND_NOT_GUILTY, CONVICTION_DATE))));
+
+        final Verdict verdict = offences.get(0).getVerdict();
+        assertNotNull(verdict);
+        assertThat(verdict.getOffenceId(), is(offence.getId()));
+        assertThat(verdict.getVerdictDate(), is("2026-04-02"));
+        assertThat(verdict.getVerdictType().getVerdictCode(), is("N"));
+        assertThat(verdict.getVerdictType().getCategoryType(), is("NOT_GUILTY"));
+        assertNull(offences.get(0).getConvictionDate());
+        verify(referenceDataService, times(1)).getVerdictTypesByJurisdiction(MAGISTRATES);
+    }
+
+    @Test
+    void should_dateNotGuiltyVerdictOnDecisionSavedDate_when_dismissDecisionHasNoConvictionDate() {
+        // DismissOffenceDecision is stored without a conviction date
+        final OffenceDetail offence = createCompletedOffenceDetail(1);
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(allRefDataVerdicts());
+
+        final List<Offence> offences = findOffences(singletonList(offence), asList(
+                caseDecision(DECISION_SAVED_AT, offenceDecision(offence, DISMISS, FOUND_NOT_GUILTY, null)),
+                caseDecision(DECISION_SAVED_AT.minusDays(28), offenceDecision(offence, ADJOURN, NO_VERDICT, null))));
+
+        final Verdict verdict = offences.get(0).getVerdict();
+        assertNotNull(verdict);
+        assertThat(verdict.getVerdictType().getVerdictCode(), is("N"));
+        assertThat(verdict.getVerdictDate(), is("2026-05-11"));
+        assertNull(offences.get(0).getConvictionDate());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DecisionType.class, names = {"DISMISS", "ADJOURN", "REFER_FOR_COURT_HEARING"})
+    void should_mapNotGuiltyVerdict_when_latestDecisionVerdictIsFoundNotGuilty(final DecisionType decisionType) {
+        // the verdict comes from the decision, whatever decision type carries FOUND_NOT_GUILTY
+        final OffenceDetail offence = createCompletedOffenceDetail(1);
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(allRefDataVerdicts());
+
+        final List<Offence> offences = findOffences(singletonList(offence),
+                singletonList(caseDecision(DECISION_SAVED_AT, offenceDecision(offence, decisionType, FOUND_NOT_GUILTY, null))));
+
+        final Verdict verdict = offences.get(0).getVerdict();
+        assertNotNull(verdict);
+        assertThat(verdict.getVerdictType().getVerdictCode(), is("N"));
+        assertThat(verdict.getVerdictType().getCategoryType(), is("NOT_GUILTY"));
+        assertThat(verdict.getVerdictDate(), is("2026-05-11"));
+    }
+
+    @Test
+    void should_notMapVerdict_when_dismissedOffenceIsNoLongerCompleted() {
+        // a granted stat dec / reopening clears completed without recording a new offence decision
+        final OffenceDetail offence = createOffenceDetail(1);
+        offence.setCompleted(false);
+
+        final List<Offence> offences = findOffences(singletonList(offence),
+                singletonList(caseDecision(NOW, offenceDecision(offence, DISMISS, FOUND_NOT_GUILTY, CONVICTION_DATE))));
+
+        assertNull(offences.get(0).getVerdict());
+        verify(referenceDataService, never()).getVerdictTypesByJurisdiction(any());
+    }
+
+    @Test
+    void should_notMapVerdict_when_offenceIsWithdrawn() {
+        final OffenceDetail offence = createCompletedOffenceDetail(1);
+
+        final List<Offence> offences = findOffences(singletonList(offence),
+                singletonList(caseDecision(NOW, offenceDecision(offence, WITHDRAW, NO_VERDICT, null))));
+
+        assertNull(offences.get(0).getVerdict());
+        verify(referenceDataService, never()).getVerdictTypesByJurisdiction(any());
+    }
+
+    @Test
     void should_returnNullPlea_when_pleaIsAocpPending() {
         // called directly: getNotifiedPlea intentionally still throws for AOCP_PENDING via findProsecutionCase
         final OffenceDetail offence = createOffenceDetail(1);
@@ -563,7 +643,12 @@ class ProsecutionCaseServiceTest {
     }
 
     private static OffenceDecision offenceDecision(final OffenceDetail offence, final DecisionType decisionType) {
-        return new OffenceDecision(offence.getId(), UUID.randomUUID(), decisionType, null, null, null) {
+        return offenceDecision(offence, decisionType, null, null);
+    }
+
+    private static OffenceDecision offenceDecision(final OffenceDetail offence, final DecisionType decisionType,
+                                                   final VerdictType verdictType, final LocalDate convictionDate) {
+        return new OffenceDecision(offence.getId(), UUID.randomUUID(), decisionType, verdictType, convictionDate, null) {
         };
     }
 

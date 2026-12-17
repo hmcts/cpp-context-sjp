@@ -470,7 +470,7 @@ public class CaseAggregate implements Aggregate {
         final CaseState previousCaseState = CaseStatusResolver.resolve(state);
         final Stream<Object> stream = apply(streamSupplier.get());
         final CaseState currentCaseState = CaseStatusResolver.resolve(state);
-        final Stream<Object> caseReadinessStream = caseReadinessHandler.resolveCaseReadiness(state, previousCaseState, currentCaseState);
+        final Stream<Object> caseReadinessStream = apply(caseReadinessHandler.resolveCaseReadiness(state, previousCaseState, currentCaseState));
         return Stream.concat(stream, caseReadinessStream);
     }
 

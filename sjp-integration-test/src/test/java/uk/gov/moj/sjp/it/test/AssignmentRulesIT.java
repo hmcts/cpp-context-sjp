@@ -295,6 +295,8 @@ import org.slf4j.LoggerFactory;
 
         SessionHelper.startSessionAndConfirm(sessionId, userId, courtHouseOUCode, sessionType);
 
+        CaseHelper.pollUntilCaseReady(caseId);
+
         requestCaseAssignmentAndConfirm(sessionId, userId, caseId);
         pollUntilCaseAssignedToUser(caseId, userId);
     }

@@ -1,7 +1,5 @@
 package uk.gov.moj.cpp.sjp.event.processor.results.converter.judicialresult;
 
-import static java.lang.Boolean.FALSE;
-
 import uk.gov.justice.core.courts.JudicialResult;
 import uk.gov.moj.cpp.sjp.event.processor.results.converter.ConvictionInfo;
 

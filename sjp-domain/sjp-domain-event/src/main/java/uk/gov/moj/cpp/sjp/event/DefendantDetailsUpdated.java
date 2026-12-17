@@ -12,8 +12,6 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.UUID;
 
-import static java.util.Objects.nonNull;
-
 @JsonIgnoreProperties("personId")
 @Event("sjp.events.defendant-details-updated")
 public class DefendantDetailsUpdated {

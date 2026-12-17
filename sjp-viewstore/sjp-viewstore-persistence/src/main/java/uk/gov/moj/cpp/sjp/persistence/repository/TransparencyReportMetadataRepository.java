@@ -1,8 +1,8 @@
 package uk.gov.moj.cpp.sjp.persistence.repository;
 
+import jakarta.enterprise.context.ApplicationScoped;
 import uk.gov.moj.cpp.sjp.persistence.entity.TransparencyReportMetadata;
 
-import javax.enterprise.context.ApplicationScoped;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;

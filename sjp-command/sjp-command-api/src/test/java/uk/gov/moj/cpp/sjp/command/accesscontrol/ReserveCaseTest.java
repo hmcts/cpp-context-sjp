@@ -1,13 +1,8 @@
 package uk.gov.moj.cpp.sjp.command.accesscontrol;
 
-import static com.google.common.collect.Lists.newArrayList;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
-import static org.hamcrest.CoreMatchers.not;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
-import static uk.gov.moj.cpp.sjp.command.api.accesscontrol.RuleConstants.getSetPleasGroups;
-import static uk.gov.moj.cpp.sjp.command.api.accesscontrol.RuleConstants.reserveCaseGroups;
 
 import uk.gov.moj.cpp.accesscontrol.common.providers.UserAndGroupProvider;
 import uk.gov.moj.cpp.accesscontrol.drools.Action;
@@ -16,7 +11,6 @@ import uk.gov.moj.cpp.accesscontrol.test.utils.BaseDroolsAccessControlTest;
 import java.util.Arrays;
 import java.util.Map;
 
-import com.google.common.collect.Lists;
 import org.junit.jupiter.api.Test;
 import org.kie.api.runtime.ExecutionResults;
 import org.mockito.Mock;

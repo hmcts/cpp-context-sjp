@@ -5,7 +5,6 @@ import static java.util.Arrays.asList;
 import static java.util.UUID.fromString;
 import static java.util.UUID.randomUUID;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
@@ -38,7 +37,6 @@ import static uk.gov.moj.sjp.it.stub.IdMapperStub.stubAddMapping;
 import static uk.gov.moj.sjp.it.stub.IdMapperStub.stubGetFromIdMapper;
 import static uk.gov.moj.sjp.it.stub.NotificationNotifyStub.publishNotificationFailedPublicEvent;
 import static uk.gov.moj.sjp.it.stub.NotificationNotifyStub.publishNotificationSentPublicEvent;
-import static uk.gov.moj.sjp.it.stub.NotificationNotifyStub.verifyNotification;
 import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubDefaultCourtByCourtHouseOUCodeQuery;
 import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubDvlaPenaltyPointNotificationEmailAddress;
 import static uk.gov.moj.sjp.it.stub.ReferenceDataServiceStub.stubEnforcementAreaByLjaCode;
@@ -79,7 +77,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 
-import javax.json.JsonObject;
+import jakarta.json.JsonObject;
 
 import com.google.common.collect.Sets;
 import org.awaitility.Awaitility;

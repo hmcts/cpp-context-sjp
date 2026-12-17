@@ -5,7 +5,6 @@ import static org.apache.commons.lang3.builder.HashCodeBuilder.reflectionHashCod
 
 import uk.gov.justice.core.courts.Hearing;
 
-import java.io.Serializable;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;

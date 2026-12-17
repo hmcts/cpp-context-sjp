@@ -1,7 +1,6 @@
 package uk.gov.moj.cpp.sjp.domain.aggregate.handler;
 
 import static com.google.common.collect.Lists.newArrayList;
-import static java.util.Arrays.asList;
 import static java.util.UUID.randomUUID;
 import static java.util.stream.Collectors.toList;
 import static org.hamcrest.CoreMatchers.is;

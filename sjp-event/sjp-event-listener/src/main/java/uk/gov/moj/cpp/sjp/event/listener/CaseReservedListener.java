@@ -4,7 +4,7 @@ import static uk.gov.justice.services.core.annotation.Component.EVENT_LISTENER;
 
 
 import java.util.List;
-import javax.inject.Inject;
+
 import uk.gov.justice.services.core.annotation.Handles;
 import uk.gov.justice.services.core.annotation.ServiceComponent;
 import uk.gov.justice.services.messaging.Envelope;
@@ -12,6 +12,8 @@ import uk.gov.moj.cpp.sjp.event.CaseReserved;
 import uk.gov.moj.cpp.sjp.event.CaseUnReserved;
 import uk.gov.moj.cpp.sjp.persistence.entity.ReserveCase;
 import uk.gov.moj.cpp.sjp.persistence.repository.ReserveCaseRepository;
+
+import jakarta.inject.Inject;
 
 @ServiceComponent(EVENT_LISTENER)
 public class CaseReservedListener {

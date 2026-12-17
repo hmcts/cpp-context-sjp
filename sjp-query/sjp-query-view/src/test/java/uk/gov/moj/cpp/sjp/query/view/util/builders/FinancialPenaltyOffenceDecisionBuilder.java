@@ -5,7 +5,6 @@ import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType.PROVED_SJP;
 
 import uk.gov.moj.cpp.sjp.persistence.entity.FinancialPenaltyOffenceDecision;
 import uk.gov.moj.cpp.sjp.persistence.entity.PressRestriction;
-import uk.gov.moj.cpp.sjp.query.view.response.FinancialExpensesView;
 
 import java.math.BigDecimal;
 

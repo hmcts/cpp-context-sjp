@@ -3,7 +3,6 @@ package uk.gov.moj.cpp.sjp.command.handler;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import uk.gov.justice.services.eventsourcing.source.core.exception.EventStreamException;
 

@@ -1,7 +1,6 @@
 package uk.gov.moj.cpp.sjp.event.processor.results.converter.judicialresult.aggregator;
 
 import static uk.gov.moj.cpp.sjp.event.processor.results.converter.judicialresult.JCaseResultsConstants.DATE_FORMAT;
-import static uk.gov.moj.cpp.sjp.event.processor.results.converter.judicialresult.JResultCode.D;
 import static uk.gov.moj.cpp.sjp.event.processor.results.converter.judicialresult.JResultCode.OATS;
 
 import uk.gov.justice.core.courts.JudicialResult;
@@ -17,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import javax.inject.Inject;
-import javax.json.JsonObject;
+import jakarta.inject.Inject;
+import jakarta.json.JsonObject;
 
 public class OatsDecisionResultAggregator extends DecisionResultAggregator {
 

@@ -1,0 +1,75 @@
+{
+  "id": "${caseId}",
+  "urn": "${urn}",
+  "enterpriseId": "${enterpriseId}",
+  "prosecutingAuthority": "TFL",
+  "costs": 1.23,
+  "postingDate": "2015-12-02",
+  "defendant": {
+    "id": "${defendantId}",
+    "title": "Mr",
+    "firstName": "David",
+    "lastName": "LLOYD",
+    "dateOfBirth": "1980-07-15",
+    "gender": "Male",
+    "numPreviousConvictions": 2,
+    "driverNumber": "MORGA753116SM9IJ",
+    "driverLicenceDetails": "test",
+    "asn": "asn",
+    "pncIdentifier": "pncId",
+    "address": {
+      "address1": "14 Tottenham Court Road",
+      "address2": "London",
+      "address3": "England",
+      "address4": "UK",
+      "address5": "Greater London",
+      "postcode": "W1T 1JY"
+    },
+    "contactDetails": {
+      "home": "02087654321",
+      "mobile": "07123456789",
+      "email": "email@email.com",
+      "email2": "email2@email.com"
+    },
+    "offences": [
+      {
+        "id": "${offence1Id}",
+        "offenceSequenceNo": 1,
+        "libraOffenceCode": "PS00001",
+        "chargeDate": "2016-01-01",
+        "libraOffenceDateCode": 1,
+        "offenceCommittedDate": "2016-01-01",
+        "offenceWording": "Committed some offence",
+        "prosecutionFacts": "No ticket at the gates, forgery",
+        "witnessStatement": "Jumped over the barriers",
+        "compensation": 2.34,
+        "vehicleMake": "Ford",
+        "vehicleRegistrationMark": "FG59 4FD",
+        "backDuty": 340.3,
+        "backDutyDateFrom": "2015-04-30",
+        "backDutyDateTo": "2015-05-30",
+        "endorsable": false,
+        "pressRestrictable": false
+      },
+      {
+        "id": "${offence2Id}",
+        "offenceSequenceNo": 2,
+        "libraOffenceCode": "PS00001",
+        "chargeDate": "2016-01-01",
+        "libraOffenceDateCode": 1,
+        "offenceCommittedDate": "2016-01-01",
+        "offenceWording": "Committed some offence",
+        "prosecutionFacts": "No ticket at the gates, forgery",
+        "witnessStatement": "Jumped over the barriers",
+        "compensation": 2.34,
+        "vehicleMake": "Ford",
+        "vehicleRegistrationMark": "FG59 4FD",
+        "backDuty": 340.3,
+        "backDutyDateFrom": "2015-04-30",
+        "backDutyDateTo": "2015-05-30",
+        "endorsable": false,
+        "pressRestrictable": false
+      }
+    ]
+  }
+}

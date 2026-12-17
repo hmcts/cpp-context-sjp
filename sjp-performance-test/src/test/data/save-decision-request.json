@@ -1,0 +1,22 @@
+{
+  "sessionId": "${sessionId}",
+  "note": "",
+  "offenceDecisions": [
+    {
+      "id": "${offence1Id}",
+      "type": "DISMISS",
+      "offenceDecisionInformation": {
+        "offenceId": "${offence1Id}",
+        "verdict": "FOUND_NOT_GUILTY"
+      }
+    },
+    {
+      "id": "${offence2Id}",
+      "type": "DISMISS",
+      "offenceDecisionInformation": {
+        "offenceId": "${offence2Id}",
+        "verdict": "FOUND_NOT_GUILTY"
+      }
+    }
+  ]
+}

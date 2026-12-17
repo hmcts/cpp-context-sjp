@@ -1,0 +1,22 @@
+{
+  "title": "Mr",
+  "firstName": "David",
+  "lastName": "LLOYD",
+  "dateOfBirth": "1980-07-15",
+  "gender": "Male",
+  "email": "${defendantEmail}",
+  "address": {
+    "address1": "14 Tottenham Court Road",
+    "address2": "London",
+    "address3": "England",
+    "address4": "UK",
+    "address5": "Greater London",
+    "postcode": "W1T 1JY"
+  },
+  "contactNumber": {
+    "home": "02087654321",
+    "mobile": "07123456789"
+  },
+  "driverNumber": "MORGA753116SM9IJ",
+  "driverLicenceDetails": "test"
+}

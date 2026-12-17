@@ -1,0 +1,162 @@
+{
+  "description": "The WireMock stubs for sjp's outbound calls, taken from sjp-integration-test (BaseIntegrationTest, ReferenceDataServiceStub, UsersGroupsStub, NotificationNotifyStub, IdMapperStub). They are added in this order, and WireMock answers with the most recently added stub that matches, so the more specific stubs come after the general ones. Response bodies are the files next to this one.",
+  "stubs": [
+    {
+      "name": "usersgroups groups of any user",
+      "method": "GET",
+      "urlPathPattern": "/usersgroups-service/query/api/rest/usersgroups/users/.*/groups",
+      "bodyFile": "usersgroups.get-groups-by-user-with-all-groups.json"
+    },
+    {
+      "name": "usersgroups details of any user",
+      "method": "GET",
+      "urlPathPattern": "/usersgroups-service/query/api/rest/usersgroups/users/[0-9a-fA-F-]{36}",
+      "bodyFile": "usersgroups.user-details.json"
+    },
+    {
+      "name": "referencedataoffences offence by code",
+      "method": "GET",
+      "urlPath": "/referencedataoffences-service/query/api/rest/referencedataoffences/offences",
+      "queryParameters": {
+        "cjsoffencecode": ".*"
+      },
+      "bodyFile": "referencedataoffences.offence-PS00001.json",
+      "wrapBodyInArrayNamed": "offences"
+    },
+    {
+      "name": "referencedata all prosecutors",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/prosecutors",
+      "headers": {
+        "Accept": "application/vnd.referencedata.query.prosecutors+json"
+      },
+      "contentType": "application/vnd.referencedata.query.prosecutors+json",
+      "bodyFile": "referencedata.query.prosecutors.json"
+    },
+    {
+      "name": "referencedata prosecutor TFL",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/prosecutors",
+      "queryParameters": {
+        "prosecutorCode": "TFL"
+      },
+      "bodyFile": "referencedata.query.prosecutor-tfl.json"
+    },
+    {
+      "name": "referencedata enforcement area for any postcode or local justice area",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/enforcement-area",
+      "bodyFile": "referencedata.query.enforcement-area.json"
+    },
+    {
+      "name": "referencedata local justice areas",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/local-justice-areas",
+      "bodyFile": "referencedata.query.local-justice-areas.json"
+    },
+    {
+      "name": "referencedata court house B01OK, where the performance test sessions sit",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/organisationunits",
+      "queryParameters": {
+        "oucode": "B01OK"
+      },
+      "bodyFile": "referencedata.query.organisationunits-B01OK.json"
+    },
+    {
+      "name": "referencedata offence fine levels",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/offence-fine-levels",
+      "bodyFile": "referencedata.query.offence-fine-levels.json"
+    },
+    {
+      "name": "referencedata all result definitions",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/result-definitions",
+      "headers": {
+        "Accept": "application/vnd.referencedata.get-all-result-definitions+json"
+      },
+      "bodyFile": "referencedata.all-result-definitions.json"
+    },
+    {
+      "name": "referencedata fixed lists",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/fixed-list",
+      "headers": {
+        "Accept": "application/vnd.referencedata.get-all-fixed-list+json"
+      },
+      "bodyFile": "referencedata.query.get-all-fixed-list.json"
+    },
+    {
+      "name": "referencedata verdict types",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/verdict-types",
+      "headers": {
+        "Accept": "application/vnd.reference-data.verdict-types+json"
+      },
+      "bodyFile": "referencedata.verdict-types.json"
+    },
+    {
+      "name": "referencedata verdict types by jurisdiction",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/verdict-types-jurisdiction",
+      "headers": {
+        "Accept": "application/vnd.referencedata.query.verdict-types-jurisdiction+json"
+      },
+      "bodyFile": "referencedata.verdict-types-by-MAGISTRATE-jurisdiction.json"
+    },
+    {
+      "name": "referencedata bail statuses",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/bail-statuses",
+      "headers": {
+        "Accept": "application/vnd.referencedata.bail-statuses+json"
+      },
+      "bodyFile": "referencedata.query.bailstatuses.json"
+    },
+    {
+      "name": "referencedata results",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/results",
+      "bodyFile": "referencedata.query.results.json"
+    },
+    {
+      "name": "referencedata victim surcharges",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/victim-surcharges",
+      "headers": {
+        "Accept": "application/vnd.referencedata.query.victim-surcharges+json"
+      },
+      "contentType": "application/vnd.referencedata.query.victim-surcharges+json",
+      "bodyFile": "referencedata.victim-surcharges.json"
+    },
+    {
+      "name": "referencedata offence withdrawal request reasons",
+      "method": "GET",
+      "urlPath": "/referencedata-service/query/api/rest/referencedata/offence-withdraw-request-reasons",
+      "headers": {
+        "Accept": "application/vnd.referencedata.offence-withdraw-request-reasons+json"
+      },
+      "contentType": "application/vnd.referencedata.offence-withdraw-request-reasons+json",
+      "bodyFile": "referencedata-withdrawal-reasons.json"
+    },
+    {
+      "name": "notificationnotify send email",
+      "method": "POST",
+      "urlPathPattern": "/notificationnotify-service/command/api/rest/notificationnotify/notifications/.*",
+      "status": 202
+    },
+    {
+      "name": "system id mapper has no mapping yet",
+      "method": "GET",
+      "urlPathPattern": "/system-id-mapper-api/rest/systemid/mappings/.*",
+      "status": 404
+    },
+    {
+      "name": "system id mapper adds a mapping",
+      "method": "POST",
+      "urlPathPattern": "/system-id-mapper-api/rest/systemid/mappings/.*",
+      "bodyFile": "systemidmapper.map.json"
+    }
+  ]
+}

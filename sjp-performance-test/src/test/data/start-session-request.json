@@ -1,0 +1,12 @@
+{
+  "courtHouseOUCode": "B01OK",
+  "magistrate": "John Smith ${sessionId}",
+  "legalAdviser": {
+    "userId": "${legalAdviserId}",
+    "firstName": "Erica",
+    "lastName": "Wilson"
+  },
+  "prosecutors": [
+    "TFL"
+  ]
+}

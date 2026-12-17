@@ -1,0 +1,21 @@
+{
+  "defendantCourtOptions": {
+    "welshHearing": false,
+    "interpreter": {
+      "language": "German",
+      "needed": true
+    }
+  },
+  "pleas": [
+    {
+      "offenceId": "${offence1Id}",
+      "defendantId": "${defendantId}",
+      "pleaType": "${pleaType}"
+    },
+    {
+      "offenceId": "${offence2Id}",
+      "defendantId": "${defendantId}",
+      "pleaType": "${pleaType}"
+    }
+  ]
+}

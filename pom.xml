@@ -74,6 +74,7 @@
         <jgitflow-maven-plugin.version>1.0-m5.1</jgitflow-maven-plugin.version>
         <jgitflow.maven.developBranchName>main</jgitflow.maven.developBranchName>
         <h2.version>1.4.196</h2.version>
+        <jmeter-maven-plugin.version>3.8.0</jmeter-maven-plugin.version>
     </properties>
 
     <modules>
@@ -87,6 +88,7 @@
         <module>sjp-json</module>
         <module>sjp-event-sources</module>
         <module>sjp-healthchecks</module>
+        <module>sjp-performance-test</module>
     </modules>
 
     <build>

@@ -1,0 +1,14 @@
+{
+  "pleas": [
+    {
+      "offenceId": "${offence1Id}",
+      "defendantId": "${defendantId}",
+      "pleaType": "GUILTY"
+    },
+    {
+      "offenceId": "${offence2Id}",
+      "defendantId": "${defendantId}",
+      "pleaType": "GUILTY"
+    }
+  ]
+}

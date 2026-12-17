@@ -9,7 +9,7 @@
 
     <groupId>uk.gov.moj.cpp.sjp</groupId>
     <artifactId>sjp-parent</artifactId>
-    <version>25.104.8-CADB-256-SNAPSHOT</version>
+    <version>25.104.9-CADB-256-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <properties>

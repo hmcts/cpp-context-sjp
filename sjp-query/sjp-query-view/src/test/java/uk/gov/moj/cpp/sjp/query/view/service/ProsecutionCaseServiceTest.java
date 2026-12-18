@@ -28,6 +28,7 @@ import static uk.gov.justice.services.messaging.JsonObjects.createObjectBuilder;
 import static uk.gov.moj.cpp.sjp.domain.plea.PleaType.AOCP_PENDING;
 import static uk.gov.moj.cpp.sjp.domain.plea.PleaType.GUILTY;
 import static uk.gov.moj.cpp.sjp.domain.plea.PleaType.GUILTY_REQUEST_HEARING;
+import static uk.gov.moj.cpp.sjp.domain.plea.PleaType.NOT_GUILTY;
 import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType.FOUND_GUILTY;
 import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType.FOUND_NOT_GUILTY;
 import static uk.gov.moj.cpp.sjp.domain.verdict.VerdictType.NO_VERDICT;
@@ -318,7 +319,8 @@ class ProsecutionCaseServiceTest {
     }
 
     @Test
-    void should_mapPleaAndVerdictWithoutOriginatingHearingId_when_offenceHasPleaAndConviction() {
+    void should_mapPleaAndVerdictWithoutOriginatingHearingId_when_offenceHasNoDecision() {
+        // no decision: the offence is not concluded, so the STAT DEC rules do not apply
         final OffenceDetail offence = createOffenceDetail(1);
         offence.setPlea(GUILTY);
         offence.setPleaDate(PLEA_DATE);
@@ -349,6 +351,57 @@ class ProsecutionCaseServiceTest {
         // conviction date is unchanged by the new mapping
         assertThat(offences.get(0).getConvictionDate(), is("2026-04-02"));
         verify(referenceDataService, times(1)).getVerdictTypesByJurisdiction(MAGISTRATES);
+    }
+
+    @Test
+    void should_setOriginatingHearingIdToCaseDecisionId_when_offenceHasDecision() {
+        // the results context publishes the SJP decision as a hearing whose id is the case decision id
+        final OffenceDetail offence = createCompletedOffenceDetail(1);
+        offence.setPlea(GUILTY);
+        offence.setPleaDate(PLEA_DATE);
+        offence.setConviction(PROVED_SJP);
+        offence.setConvictionDate(CONVICTION_DATE);
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(allRefDataVerdicts());
+        final CaseDecision decision = caseDecision(NOW, offenceDecision(offence, FINANCIAL_PENALTY, PROVED_SJP, CONVICTION_DATE));
+
+        final List<Offence> offences = findOffences(singletonList(offence), singletonList(decision));
+
+        assertThat(offences.get(0).getPlea().getOriginatingHearingId(), is(decision.getId()));
+        assertThat(offences.get(0).getVerdict().getOriginatingHearingId(), is(decision.getId()));
+    }
+
+    @Test
+    void should_setOriginatingHearingIdToLatestCaseDecisionId_when_offenceIsDecidedMoreThanOnce() {
+        final OffenceDetail offence = createCompletedOffenceDetail(1);
+        offence.setPlea(GUILTY);
+        offence.setPleaDate(PLEA_DATE);
+        offence.setConviction(PROVED_SJP);
+        offence.setConvictionDate(CONVICTION_DATE);
+        when(referenceDataService.getVerdictTypesByJurisdiction(MAGISTRATES)).thenReturn(allRefDataVerdicts());
+        final CaseDecision adjourned = caseDecision(NOW.minusDays(28), offenceDecision(offence, ADJOURN, NO_VERDICT, null));
+        final CaseDecision convicted = caseDecision(NOW, offenceDecision(offence, FINANCIAL_PENALTY, PROVED_SJP, CONVICTION_DATE));
+
+        // supplied out of order to prove the latest decision is chosen by savedAt, not list position
+        final List<Offence> offences = findOffences(singletonList(offence), asList(convicted, adjourned));
+
+        assertThat(offences.get(0).getPlea().getOriginatingHearingId(), is(convicted.getId()));
+        assertThat(offences.get(0).getVerdict().getOriginatingHearingId(), is(convicted.getId()));
+    }
+
+    @Test
+    void should_setOriginatingHearingIdPerOffence_when_offencesAreDecidedInDifferentDecisions() {
+        final OffenceDetail decided = createCompletedOffenceDetail(1);
+        decided.setPlea(GUILTY);
+        decided.setPleaDate(PLEA_DATE);
+        final OffenceDetail undecided = createOffenceDetail(2);
+        undecided.setPlea(NOT_GUILTY);
+        undecided.setPleaDate(PLEA_DATE);
+        final CaseDecision decision = caseDecision(NOW, offenceDecision(decided, FINANCIAL_PENALTY));
+
+        final List<Offence> offences = findOffences(asList(decided, undecided), singletonList(decision));
+
+        assertThat(offences.get(0).getPlea().getOriginatingHearingId(), is(decision.getId()));
+        assertNull(offences.get(1).getPlea().getOriginatingHearingId());
     }
 
     @Test
@@ -459,12 +512,12 @@ class ProsecutionCaseServiceTest {
         offence.setPlea(AOCP_PENDING);
         offence.setPleaDate(PLEA_DATE);
 
-        assertNull(ProsecutionCaseService.createPleaView(offence));
+        assertNull(ProsecutionCaseService.createPleaView(offence, null));
     }
 
     @Test
     void should_returnNullPlea_when_offenceHasNoPlea_directCall() {
-        assertNull(ProsecutionCaseService.createPleaView(createOffenceDetail(1)));
+        assertNull(ProsecutionCaseService.createPleaView(createOffenceDetail(1), null));
     }
 
     @Test
@@ -473,7 +526,7 @@ class ProsecutionCaseServiceTest {
         offence.setPlea(GUILTY_REQUEST_HEARING);
         offence.setPleaDate(PLEA_DATE);
 
-        final Plea plea = ProsecutionCaseService.createPleaView(offence);
+        final Plea plea = ProsecutionCaseService.createPleaView(offence, null);
 
         assertNotNull(plea);
         assertThat(plea.getOffenceId(), is(offence.getId()));
@@ -488,7 +541,7 @@ class ProsecutionCaseServiceTest {
         offence.setPlea(GUILTY);
         offence.setPleaDate(ZonedDateTime.of(2026, 3, 14, 23, 45, 0, 0, ZoneOffset.ofHours(1)));
 
-        final Plea plea = ProsecutionCaseService.createPleaView(offence);
+        final Plea plea = ProsecutionCaseService.createPleaView(offence, null);
 
         assertThat(plea.getPleaDate(), is("2026-03-14"));
         assertNull(plea.getOriginatingHearingId());

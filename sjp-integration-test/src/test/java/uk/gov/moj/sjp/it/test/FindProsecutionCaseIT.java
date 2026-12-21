@@ -7,7 +7,6 @@ import static java.util.UUID.randomUUID;
 import static java.util.Arrays.asList;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anyOf;
-import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.core.Is.is;
 import static uk.gov.justice.json.schemas.domains.sjp.Language.W;
 import static uk.gov.moj.cpp.sjp.domain.SessionType.MAGISTRATE;
@@ -31,7 +30,6 @@ import static uk.gov.moj.sjp.it.helper.SetPleasHelper.setPleas;
 import static uk.gov.moj.sjp.it.model.ProsecutingAuthority.DVLA;
 import static uk.gov.moj.sjp.it.model.ProsecutingAuthority.TFL;
 import static uk.gov.moj.sjp.it.model.ProsecutingAuthority.TVL;
-import static uk.gov.moj.sjp.it.pollingquery.CasePoller.getCase;
 import static uk.gov.moj.sjp.it.pollingquery.CasePoller.pollForCase;
 import static uk.gov.moj.sjp.it.pollingquery.CasePoller.pollUntilCaseStatusCompleted;
 import static uk.gov.moj.sjp.it.pollingquery.CasePoller.pollUntilProsecutionCaseByIdIsOk;
@@ -213,11 +211,6 @@ public class FindProsecutionCaseIT extends BaseIntegrationTest {
         saveDecision(new DecisionCommand(sessionId, caseId, null, new User("John", "Smith", USER_ID), asList(discharge), financialImposition()));
         pollUntilCaseStatusCompleted(caseId);
 
-        // the results context publishes the SJP decision as a hearing whose id is the case decision id,
-        // so the plea and verdict originate from that hearing and the hearing treats them as cloned
-        final String caseDecisionId = getCase(caseId, withJsonPath("$.caseDecisions[0].id", notNullValue()))
-                .getJsonArray("caseDecisions").getJsonObject(0).getString("id");
-
         // plea date is recorded from the plea event timestamp, which may be in UTC rather than the test JVM zone
         final Matcher<String> today = anyOf(is(LocalDate.now().toString()), is(LocalDate.now(ZoneOffset.UTC).toString()));
 
@@ -231,7 +224,7 @@ public class FindProsecutionCaseIT extends BaseIntegrationTest {
                 withJsonPath("$.defendants[0].offences[0].plea.offenceId", is(offenceId1.toString())),
                 withJsonPath("$.defendants[0].offences[0].plea.pleaDate", today),
                 withJsonPath("$.defendants[0].offences[0].plea.pleaValue", is("GUILTY")),
-                withJsonPath("$.defendants[0].offences[0].plea.originatingHearingId", is(caseDecisionId)),
+                hasNoJsonPath("$.defendants[0].offences[0].plea.originatingHearingId"),
                 // verdict
                 withJsonPath("$.defendants[0].offences[0].verdict.offenceId", is(offenceId1.toString())),
                 withJsonPath("$.defendants[0].offences[0].verdict.verdictDate", is(LocalDate.now().toString())),
@@ -240,7 +233,7 @@ public class FindProsecutionCaseIT extends BaseIntegrationTest {
                 withJsonPath("$.defendants[0].offences[0].verdict.verdictType.description", is("Found guilty")),
                 // MAGISTRATES "G" (Guilty), not the CROWN "G" jury conviction that shares the same verdict code
                 withJsonPath("$.defendants[0].offences[0].verdict.verdictType.categoryType", is("GUILTY")),
-                withJsonPath("$.defendants[0].offences[0].verdict.originatingHearingId", is(caseDecisionId))
+                hasNoJsonPath("$.defendants[0].offences[0].verdict.originatingHearingId")
         ));
     }
 

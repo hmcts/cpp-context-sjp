@@ -281,16 +281,15 @@ public class ProsecutionCaseService {
                 .forEach(caseDecision -> ofNullable(caseDecision.getOffenceDecisions()).orElse(emptyList()).stream()
                         .filter(offenceDecision -> nonNull(offenceDecision.getOffenceId()) && nonNull(offenceDecision.getDecisionType()))
                         .forEach(offenceDecision -> latestDecisionByOffence.put(offenceDecision.getOffenceId(),
-                                new LatestDecision(caseDecision.getId(), offenceDecision, caseDecision.getSavedAt()))));
+                                new LatestDecision(offenceDecision, caseDecision.getSavedAt()))));
         return latestDecisionByOffence;
     }
 
     /**
-     * An offence's latest decision with its case decision: the case decision id identifies the SJP decision
-     * hearing, and the time it was saved dates a verdict that is not a conviction (e.g. FOUND_NOT_GUILTY):
-     * SJP stores no conviction date for it.
+     * An offence's latest decision with the time its case decision was saved, which dates a verdict
+     * that is not a conviction (e.g. FOUND_NOT_GUILTY): SJP stores no conviction date for it.
      */
-    private record LatestDecision(UUID caseDecisionId, OffenceDecision offenceDecision, ZonedDateTime savedAt) {
+    private record LatestDecision(OffenceDecision offenceDecision, ZonedDateTime savedAt) {
 
         DecisionType decisionType() {
             return offenceDecision.getDecisionType();
@@ -334,7 +333,6 @@ public class ProsecutionCaseService {
                                       final Map<String, JsonObject> verdictTypesByCode) {
 
         final DecisionType latestDecisionType = ofNullable(latestDecision).map(LatestDecision::decisionType).orElse(null);
-        final UUID originatingHearingId = ofNullable(latestDecision).map(LatestDecision::caseDecisionId).orElse(null);
 
         final Optional<JsonObject> prosecutionCaseFileOffenceDetails = getProsecutionCaseFileOffenceDetails(offence, prosecutionCaseFileDefendant);
 
@@ -350,7 +348,7 @@ public class ProsecutionCaseService {
                 .withConvictionDate(ofNullable(offence.getConvictionDate()).map(Object::toString).orElse(null))
                 .withOrderIndex(offence.getOrderIndex())
                 .withNotifiedPlea(createNotifiedPleaView(offence))
-                .withPlea(createPleaView(offence, originatingHearingId))
+                .withPlea(createPleaView(offence))
                 .withVerdict(createVerdictView(offence, latestDecision, verdictTypesByCode))
                 .withEndDate(getOffenceCommittedEndDate(prosecutionCaseFileOffenceDetails))
                 .withOffenceFacts(createOffenceFactsView(offence, prosecutionCaseFileOffenceDetails))
@@ -377,14 +375,9 @@ public class ProsecutionCaseService {
 
     /**
      * The plea actually entered, sent as-is; AOCP_PENDING is not a plea, so nothing is sent for it.
-     * <p>
-     * originatingHearingId is the SJP decision hearing, i.e. the id of the case decision that gave the offence
-     * its latest decision; the results context publishes that decision as a hearing with this id. The hearing
-     * therefore treats the plea as cloned: the UI does not re-submit it when another offence's plea is saved,
-     * and it is cleared when a STAT DEC is granted. Null when the offence has no decision: it is not concluded,
-     * so the STAT DEC rules do not apply.
+     * No originatingHearingId: the hearing treats the plea as cloned and clears it when a STAT DEC is granted.
      */
-    static Plea createPleaView(final OffenceDetail offence, final UUID originatingHearingId) {
+    static Plea createPleaView(final OffenceDetail offence) {
         final PleaType pleaType = offence.getPlea();
         if (pleaType == null || pleaType == PleaType.AOCP_PENDING) {
             return null;
@@ -393,15 +386,11 @@ public class ProsecutionCaseService {
                 .withOffenceId(offence.getId())
                 .withPleaDate(offence.getPleaDate().toLocalDate().toString())
                 .withPleaValue(pleaType.name())
-                .withOriginatingHearingId(originatingHearingId)
                 .build();
     }
 
     /**
-     * originatingHearingId is the SJP decision hearing, i.e. the id of the case decision that gave the offence
-     * its latest decision; the results context publishes that decision as a hearing with this id. The hearing
-     * therefore treats the verdict as cloned: the UI does not re-submit it, and it is cleared when a STAT DEC
-     * is granted.
+     * No originatingHearingId: the hearing treats the verdict as cloned and clears it when a STAT DEC is granted.
      */
     private static Verdict createVerdictView(final OffenceDetail offence, final LatestDecision latestDecision,
                                              final Map<String, JsonObject> verdictTypesByCode) {
@@ -411,7 +400,6 @@ public class ProsecutionCaseService {
                         .withOffenceId(offence.getId())
                         .withVerdictDate(verdictDateOf(offence, latestDecision))
                         .withVerdictType(createVerdictTypeView(verdictType))
-                        .withOriginatingHearingId(ofNullable(latestDecision).map(LatestDecision::caseDecisionId).orElse(null))
                         .build())
                 .orElse(null);
     }
